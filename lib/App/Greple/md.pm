@@ -229,7 +229,8 @@ C<--show LABEL> or C<--show LABEL=1> enables it.
 C<all> is a special key that sets all labels at once.
 
 Controllable labels: C<bold>, C<italic>, C<strike>, C<code_inline>,
-C<header> (h1-h6), C<horizontal_rule>, C<blockquote>.
+C<header> (h1-h6), C<horizontal_rule>, C<blockquote>,
+C<definition_mark>.
 
 The following elements are always processed and cannot be disabled:
 C<comment>, C<code_block> (C<code_mark>, C<code_info>),
@@ -514,6 +515,13 @@ body.
     blockquote       ${base}
     horizontal_rule  L15
     comment          ${base}+r60
+    definition_mark  L20 / L10
+
+C<definition_mark> colors the mark at the start of each definition
+(C<:> or C<~>, indented by up to two spaces) of a definition list, not that of a caption of a table, as dim as the fence of a code block, so that the text of the
+definition stands out.  A long definition is folded with its
+continuation lines indented by the width of the mark and the spaces
+after it.
 
 =head2 Links
 
@@ -656,7 +664,7 @@ my @color_labels = qw(
     comment link image image_link image_missing message
     h1 h2 h3 h4 h5 h6
     bold italic strike emphasis_mark
-    bold_mark italic_mark strike_mark link_mark br_mark
+    bold_mark italic_mark strike_mark link_mark br_mark definition_mark
     blockquote horizontal_rule
 );
 
@@ -743,6 +751,7 @@ my %default_colors = (
     italic          => 'I',
     strike          => 'X',
     emphasis_mark   => 'L18',
+    definition_mark => 'L20',
     blockquote      => '${base}',
     horizontal_rule => 'L15',
 );
@@ -764,6 +773,7 @@ my %dark_overrides = (
     h5              => '${base}UD',
     h6              => '${base}D',
     emphasis_mark   => 'L10',
+    definition_mark => 'L10',
 );
 
 sub default_theme {
@@ -1440,6 +1450,23 @@ my %colorize = (
         }gep;
     }),
 
+    # The mark (: or ~, indented by up to two spaces) of each definition
+    # of a definition list (pandoc): a term of one line after a blank
+    # line, its first definition on the next line or after a blank line,
+    # and the lines that go on from there, next to it, indented, or a
+    # definition after blank lines.
+    # A caption of a table (": caption") is not taken, because the line
+    # above it is a row of the table, not a blank line.
+    definitions => Step(definition_mark => sub {
+        s{
+            (?:\A|(?<=\n\n)) (?![ ]{0,2}[:~]\h)\S[^\n]*\n \n?
+            [ ]{0,2}[:~]\h [^\n]*(?:\n|\z)
+            (?: [^\n]+(?:\n|\z) | \n+(?=\h|[:~]\h) )*
+        }{
+            ${^MATCH} =~ s/^( {0,2})([:~])(?=\h)/$1 . md_color('definition_mark', $2)/mger
+        }xgpe;
+    }),
+
     blockquotes => Step(blockquote => sub {
         s/^( {0,3})((?:>\h?)+)(.*)$/$1 . md_color('blockquote', $2) . $3/mge;
     }),
@@ -1456,7 +1483,7 @@ my @protect_steps = qw(front_matter code_blocks comments image_blocks image_link
 my @inline_steps  = qw(inline_code horizontal_rules bold_italic bold italic strike);
 
 # Always last
-my @final_steps   = qw(blockquotes);
+my @final_steps   = qw(definitions blockquotes);
 
 sub build_pipeline {
     my $hm = $config->{heading_markup};
@@ -1577,7 +1604,7 @@ sub refill_block {
     my $marker = qr/^\h*(?:[*+-]|(?:\d+|#)[.)])\h+/;
     my $hr     = qr/^ {0,3}(?:[-*_][ ]*){3,}\r?$/;
     my $row    = qr/^ {0,3}\|.+\|\h*\r?$/;
-    my $def    = qr/^\h*:\h/;
+    my $def    = qr/^\h*[:~]\h/;
     my $note   = qr/$prefix\[\^[^\]\s]+\]:/;
     my $hard   = qr/(?:(?<!\\)(?:\\\\)*\\|(?<! ) {2,})\r?$/;  # odd number of backslashes, or two spaces (the lookbehinds keep it linear)
     my @out;
@@ -2054,8 +2081,8 @@ define {QUOTE_LINE}  ^ {0,3}(?:{SGR}>\h?)+.*\n
 # After the markers only reset and erase sequences (SGR_END) belong to
 # the group: any sequence (SGR) would take the opening of a span that
 # follows, and every continuation line would start inside that span.
-define {AUTOINDENT}  ^\h*(?<q>(?:{SGR}>\h?)*{SGR_END})(?:\h*(?:{LIST_MARKER}|:)\h+|\h+)?
-define {DEFINITION}  (?:\A|\G\n|\n\n).+\n\n?(:\h+.*\n)
+define {AUTOINDENT}  ^\h*(?<q>(?:{SGR}>\h?)*{SGR_END})(?:\h*(?:{LIST_MARKER}|{SGR}[:~]{SGR_END})\h+|\h+)?
+define {DEFINITION}  (?:\A|\G\n|\n\n).+\n\n?( {0,2}{SGR}[:~]{SGR_END}\h+.*\n)
 
 option --fold-by \
     -Mtee "&ansifold" --crmode \

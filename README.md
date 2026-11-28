@@ -126,6 +126,7 @@ Others are always processed for structural integrity.
     --show    header, h1-h6    (# heading)
     --show    horizontal_rule  (---, ***, ___)
     --show    blockquote       (> quote)
+    --show    definition_mark  (: definition)
     always    code_mark        (``` or ~~~)
               code_block
               code_info
@@ -715,6 +716,7 @@ bold text, etc.).
         link_mark         Link/image brackets (overrides emphasis_mark)
         br_mark           <br> breaking a table cell (overrides emphasis_mark)
         blockquote        Blockquote marker (>)
+        definition_mark   Definition colon (:)
         horizontal_rule   Horizontal rules (---, ***, ___)
         comment           HTML comments (<!-- ... -->)
         code_mark         Code block delimiters (``` and ~~~)

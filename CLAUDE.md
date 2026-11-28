@@ -52,6 +52,7 @@ mdee is a previewer for the author, not a renderer for the readers: other render
 - `t/21_box.t` - `box_lines`: fit to the text with a space before the right border, the label, `fill`, a long line folded (at spaces), `margin`
 - `t/22_mermaid_mmdc.t` - `image_types=mermaid` with a stub of `mmdc`: a run for each diagram from a .mmd file, the look by the options of mmdc and `-p`, no option of mmdr, the dark theme, the proxy not given with `-p` of the command, the config of Mermaid in `-c` and not with `-c` of the command, the command found in `PATH`, the stack of JavaScript left out of the message, the browser found (`browser`), all in one run of a Markdown file and one by one when one has an error, a single diagram from a .mmd file; the cache is in `TMPDIR`
 - `t/23_mermaid_mermaidx.t` - `mermaid_command` named `mermaidx` with a stub: a run for each diagram with `-q -t -b --scale`, no option of mmdc or mmdr, the message of a failure without the Python traceback
+- `t/24_definition.t` - the colon of a definition in `definition_mark` (`L20` / `L10`, as `code_mark`; its own default, not a fallback to `emphasis_mark`, which the default theme `nomark` hides), each definition of a term and one after a paragraph of the one before, a definition by `~` indented by two spaces (folded after the mark, and kept on its own line by refill), not the caption of a pipe or simple table, not in a code block or inside a line; a long definition folded with the continuation lines indented after the colored colon; `--show definition_mark=0`, `--cm definition_mark`
 - `t/10_blocks.t` - `App::Greple::md::Blocks`: both parsers report the same paragraph lines (skipped without one)
 - `t/Util.pm` - Test helper for greple-based tests
 - `t/runner/` - Submodule (p5-script-runner) for finding greple path
@@ -361,7 +362,7 @@ Steps are organized into three groups:
 ```perl
 my @protect_steps = qw(front_matter code_blocks comments image_blocks image_links images links);
 my @inline_steps  = qw(inline_code horizontal_rules bold_italic bold italic strike);
-my @final_steps   = qw(blockquotes);
+my @final_steps   = qw(definitions blockquotes);
 ```
 
 The `headings` step always calls `restore()` → color → `protect()`,
@@ -477,12 +478,14 @@ Text folding is handled within the `App::Greple::md` module using `-Mtee` to pip
 
 #### Definition List Pattern
 
-`(?:\A|\G\n|\n\n).+\n\n?(:\h+.*\n)`
+`(?:\A|\G\n|\n\n).+\n\n?( {0,2}{SGR}[:~]{SGR_END}\h+.*\n)`
+
+The `definitions` step, the first of `@final_steps`, colors the mark of each definition of a definition list with `definition_mark` (`:` or `~`, indented by up to two spaces, as pandoc defines it): a term of one line after a blank line (or at the start), its first definition on the next line or after a blank line, and the lines going on from there (next to it, indented, or a `: ` after blank lines) make the list, and the mark at the start of a line in it is colored; a caption of a table (`: caption`) is not taken, because the line above it is a row of the table, not a blank line (pandoc writes the same shape for both, so the line above the term tells them apart), and a definition in a quote is not, as `{DEFINITION}` does not fold it either, so the colon is in SGR sequences when the text is folded; `{DEFINITION}` and `{AUTOINDENT}` take `{SGR}[:~]{SGR_END}`, as `{QUOTE_LINE}` takes the sequences around `>`. The sequences belong to the part of `{AUTOINDENT}` that becomes spaces, not to the named group, so nothing of the color is repeated on the continuation lines.
 
 - `(?:\A|\G\n|\n\n)`: Start of file, or after previous match, or after blank line
 - `.+\n`: Term line
 - `\n?`: Optional blank line between term and definition
-- `(:\h+.*\n)`: Capture group for definition line (only this part is processed)
+- `( {0,2}{SGR}[:~]{SGR_END}\h+.*\n)`: Capture group for definition line (only this part is processed); the colon is colored by then
 
 #### Table Formatting in md Module
 
@@ -611,7 +614,7 @@ Config parameters from mdee:
 
 `--refill` (`-r` reverses the default, resolved after the themes, each time it is given, when neither `--refill` nor `--no-refill` is given; config `refill=1`; `default[refill]` in config.sh; off by default) joins the lines of each paragraph in the original text. mdee does not decide itself which lines form a paragraph: `refill()`, called first in `begin()`, asks `App::Greple::md::Blocks` (`blocks($text, parser => $config->{refill_parser})`) for the line ranges of the `Para` and `Plain` blocks. The module has three parsers: `cmark`, the CommonMark module (libcmark, in process, 0.001 s for README.md); `mdperl`, Markdown::Perl (pure Perl, a `requires` of this distribution, 0.03 s); and `pandoc` (`pandoc -f gfm+sourcepos+definition_lists -t json` via Command::Run, 0.5 s; `die "refill: pandoc failed"` when it fails). `available()` lists the ones that work in that order, and `blocks()` takes the first unless `parser` is given. mdee checks beforehand with `check_refill()`, which calls `available()`. cpanfile requires Markdown::Perl and only recommends CommonMark (it needs libcmark and a compiler); pandoc is not a Perl module. CI installs pandoc and libcmark-dev with apt, and cpanm installs the recommends, so all three run there.
 
-- `cmark_blocks()` walks the CommonMark node tree and takes `get_start_line`/`get_end_line` of every paragraph node, with the block-quote depth. libcmark has no GFM tables and no definition lists, so it reports them as paragraphs; `refill_block` keeps their lines apart (table rows by their shape, a definition by its `: ` start).
+- `cmark_blocks()` walks the CommonMark node tree and takes `get_start_line`/`get_end_line` of every paragraph node, with the block-quote depth. libcmark has no GFM tables and no definition lists, so it reports them as paragraphs; `refill_block` keeps their lines apart (table rows by their shape, a definition by its `: ` or `~ ` start).
 - `mdperl_blocks()` has no public API to lean on: Markdown::Perl renders HTML only. Its block parser pushes each paragraph line in `_do_paragraph` and closes the paragraph in `_finalize_paragraph`, and keeps the offset of the current line in `last_pos`; the function wraps those two subs with `local *name` while it calls the private `_parse`, counts newlines up to `last_pos` for the line number (incrementally; the parser may step back a line, then it counts from the start), takes the quote depth from `blocks_stack`, and resets the paragraph start whenever the paragraph array was empty before the push (a setext heading takes the lines away without closing). `mdperl_works()` checks that the three private subs exist, so a Markdown::Perl release that renames them drops the parser from `available()` instead of breaking. Tables are parsed as paragraphs (`use_table_blocks => 0`) and YAML front matter as metadata, so the three parsers report the same lines; t/10 checks this.
 - `pandoc_blocks()` collects every `data-pos`: pandoc wraps a block in a `Div` whose `data-pos` is `L:C-L:C` (several segments separated by `;` when it consumed markers, as for a list item's continuation lines; a table's segments are not in order), but a block with attributes of its own (`Header`, `CodeBlock`, `Table`, `Figure`) carries it in those attributes (`%attr_index`). An end column of 1 means the block ended on the line before. The end of a block is also cut at the line before the next block that starts below its first line, because a paragraph followed by a horizontal rule or a code fence without a blank line is reported up to that line. `depth` is the number of enclosing `BlockQuote`s.
 - `refill()` takes the `Para`/`Plain` blocks from the bottom up (so the line numbers above stay valid) and replaces their lines with `refill_block(\@lines, $depth)`, which joins as ansifold's `fill_up` does (nothing after fullwidth punctuation or between two `InConcatScript` characters, one space otherwise; the properties are subs in App::ansifold, so the patterns are compiled at run time after `require`), strips `^\h*(?:>\h?){0,$depth}\h*` from the second line on, and keeps the break after a hard break (two spaces or an odd number of `\` at the end of a line; `\\` is an escaped backslash) and before a line that starts with a list marker (`#.` lists are paragraphs to pandoc), is a horizontal rule, looks like a table row (`format_table` takes three such lines as a table, although GFM reads them as paragraph text), or starts a footnote definition (`[^name]:`, also inside a quote; `cmark` and `mdperl` have no footnotes and report consecutive definitions as one paragraph).
@@ -749,6 +752,10 @@ Key format: `option_name | short_opt  spec  # comment`
 ### Blocks inside Block Quotes
 
 A block quote is recognized by its `>` markers only: they are colored and a long quote line is folded with the markers repeated. Headings, lists, code fences and other blocks inside a quote are not recognized (the heading, list and fence patterns are anchored at the start of the line), so a heading in a quote is not colored, a list item in a quote is not folded as a list item, and a code fence in a quote does not protect its contents. In the Markdown files at hand such quotes are rare (no headings, few lists), so this stays as it is. `--refill` is not affected: the parser reports the paragraphs inside the quote correctly.
+
+### Definitions and Captions of Tables
+
+The `definitions` step takes a term of one line between blank lines (or at the start) and a `: ` or `~ ` line below it as a definition, by the shape of the lines only. pandoc writes the caption of a table the same way (`: caption`, before or after the table), and tells it by the table next to it. A caption after a table is not taken, because the line above it is a row of the table; one before a table, with a paragraph of one line above it, is taken as a definition and its colon is colored. mdee does not know simple and other tables of pandoc, so this stays as it is; `~` is never a caption, so a definition written with `~` is never mistaken for one.
 
 ### HTML Comments
 

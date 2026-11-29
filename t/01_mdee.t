@@ -1112,4 +1112,20 @@ subtest 'pager option' => sub {
     unlike($nup->(), qr/pager/, 'no option');
 };
 
+# A file name after -- is a file to greple too, not an option: a name
+# such as --begin=sub{...} is not run
+subtest 'file name starting with a dash' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $mark = "$dir/RAN";
+    my $name = "--begin=sub{open(my\$f,q(>),q(RAN))};#.md";	# no slash
+    open my $fh, '>', "$dir/$name" or die;
+    print $fh "# dash\n";
+    close $fh;
+    my $out = `cd '$dir' && $mdee -f -- '$name' 2>&1`;
+    is($?, 0, 'mdee shows it');
+    ok(!-e $mark, 'its name is not taken as an option of greple');
+    like($out, qr/dash/, 'its text is shown');
+    like(`$mdee -n -f -- '$dir/$name'`, qr/ -- \Q'$dir\E/, 'greple is given -- before the file names');
+};
+
 done_testing;

@@ -338,12 +338,13 @@ In dryrun mode the stage functions really run, in a `$(...)` subshell each, up t
 
 ### App::Greple::md Module
 
-Syntax highlighting, table formatting, and text folding are handled by the `App::Greple::md` Perl module. mdee invokes `greple -Mmd::config(mode,fold,fold_width,table,table_trim,rule,heading_markup,...) -- --filter --filestyle=once --color=always`.
+Syntax highlighting, table formatting, and text folding are handled by the `App::Greple::md` Perl module. mdee invokes `greple -Mmd::config(mode,fold,fold_width,table,table_trim,rule,heading_markup,...) -- --filter --filestyle=once --color=always ... -- FILES`.
 
 - `-Mmd::config(...)`: Module config params (mode, fold, fold_width, table, table_trim, rule, heading_markup, hashed.*, color labels)
 - `--show LABEL=VALUE`: Field visibility control; passed from `show[]` array
 - `pass_md[]`: Passthrough options for md module (e.g., `--colormap` via `:>pass_md`)
 - Options before `--` are module-specific; after `--` are greple options
+- A second `--` ends the greple options before the file names, so that a file name starting with `-` (given to mdee after `--`) is a file, not an option of greple
 - Fold controlled via `fold=1`; md module adds `--fold-by $fold_width $fold_runin $fold_runout` to its default option
 
 ### Protection Mechanism (protect/restore)

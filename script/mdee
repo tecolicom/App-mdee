@@ -683,11 +683,13 @@ run_greple() {
     # -h: no file name label (--no-filename)
     local -a _file_opt=()
     [[ ${filename:-} ]] || _file_opt=(-h)
+    # The second -- ends the options of greple: a file name starting
+    # with - is a file, not an option.
     invoke greple "${md_opts[@]}" "${pass_md[@]}" -- \
         --filter --filestyle=once --color=always ${_file_opt[@]+"${_file_opt[@]}"} \
         --format "FILE=${_tr[FILE_FORMAT]}" --cm "FILE=${_file_cm}" \
         --begin 'sub{STDOUT->printflush("\f") if state $once++}' \
-        "$@"
+        -- "$@"
 }
 
 # The output width, an option of nup (see nup(1))

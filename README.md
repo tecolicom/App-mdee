@@ -1156,6 +1156,10 @@ Theme files are searched in the following order:
 - 1. User theme directory: `${XDG_CONFIG_HOME:-~/.config}/mdee/theme/NAME.sh`
 - 2. Share theme directory: installed with the distribution under `auto/share/dist/App-mdee/theme/`
 
+A name with a slash, such as `--theme=./my.sh`, is the file of that
+path, and is not searched.  A name without one is never taken from
+the current directory.
+
 Theme files are Bash scripts that can modify `theme_light[]`,
 `theme_dark[]`, `md_config[]`, and/or `pass_md[]`:
 

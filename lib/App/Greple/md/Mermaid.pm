@@ -81,24 +81,34 @@ our @BROWSERS = (
     qw(google-chrome google-chrome-stable chromium chromium-browser),
 );
 
-# The newest chrome-headless-shell that puppeteer has downloaded, in
-# PUPPETEER_CACHE_DIR or ~/.cache/puppeteer: a browser made to run
-# without a screen, which starts several times faster than Google
-# Chrome, and so comes before @BROWSERS.  puppeteer itself takes only
-# the one of the version it was made for.  An empty variable is not
-# set, as to puppeteer, and the path is absolute, for the command is
-# run in another directory (see run).
+# The platform as puppeteer names it in its cache, or undef for one
+# not known here.
+our $PLATFORM = do {
+    my $arm = (POSIX::uname())[4] =~ /^(?:arm|aarch)64/;
+    $^O eq 'darwin' ? ($arm ? 'mac_arm' : 'mac')
+  : $^O eq 'linux'  ? ($arm ? 'linux_arm' : 'linux')
+  : undef;
+};
+
+# The newest chrome-headless-shell that puppeteer has downloaded for
+# this platform, in PUPPETEER_CACHE_DIR or ~/.cache/puppeteer: a
+# browser made to run without a screen, which starts several times
+# faster than Google Chrome, and so comes before @BROWSERS.  puppeteer
+# itself takes only the one of the version it was made for.  An empty
+# variable is not set, as to puppeteer, and the path is absolute, for
+# the command is run in another directory (see run).
 sub headless_shell {
+    defined $PLATFORM or return;
     my($cache) = grep { defined && length } $ENV{PUPPETEER_CACHE_DIR};
     if (not defined $cache) {
 	my $home = $ENV{HOME};
 	defined $home && length $home or return;
 	$cache = File::Spec->catdir($home, '.cache', 'puppeteer');
     }
-    $cache = File::Spec->rel2abs($cache);
+    (my $quoted = File::Spec->rel2abs($cache)) =~ s/([\\\[\]{}*?~])/\\$1/g;
     my $pattern = File::Spec->catfile(
-	$cache, 'chrome-headless-shell', '*', 'chrome-headless-shell-*',
-	'chrome-headless-shell');
+	$quoted, 'chrome-headless-shell', "$PLATFORM-*",
+	'chrome-headless-shell-*', 'chrome-headless-shell');
     my @found =
 	map  { $_->[1] }
 	sort { $b->[0] cmp $a->[0] }
@@ -509,7 +519,8 @@ C<PATH>.
 I<COMMAND> is run in a fresh directory of its own, so that it runs
 the same wherever mdee is run.  A command given by a relative path is
 found from the current directory, but a relative path among its
-arguments is taken from that directory.
+arguments is taken from that directory, and so is a relative path in the
+environment, such as an entry of C<PATH>.
 
 mmdc is given the look by its options (C<-b>, C<-s>, C<-t>), the
 config of Mermaid in a file of C<-c> with C<useMaxWidth: false> for

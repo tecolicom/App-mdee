@@ -2082,6 +2082,10 @@ Theme files are searched in the following order:
 
 =back
 
+A name with a slash, such as C<--theme=./my.sh>, is the file of that
+path, and is not searched.  A name without one is never taken from
+the current directory.
+
 Theme files are Bash scripts that can modify C<theme_light[]>,
 C<theme_dark[]>, C<md_config[]>, and/or C<pass_md[]>:
 

@@ -201,6 +201,8 @@ my $doc = md('doc.md', join '',
     $shell->('mac_arm-9.0.0.1');
     my $new = $shell->('mac_arm-131.0.6778.204');
     $shell->('mac_arm-143.0.7499.40', 0644);	# not executable
+    $shell->('linux-150.0.0.1');			# of another platform
+    local $App::Greple::md::Mermaid::PLATFORM = 'mac_arm';
     local @App::Greple::md::Mermaid::BROWSERS = ("$dir/chrome");
     local $ENV{PUPPETEER_EXECUTABLE_PATH};
     local $ENV{PUPPETEER_CACHE_DIR} = $cache;
@@ -227,6 +229,19 @@ my $doc = md('doc.md', join '',
 	ok(defined $got && File::Spec->file_name_is_absolute($got)
 	   && (stat $got)[1] == (stat $new)[1],
 	   'browser: the headless shell by an absolute path');
+    }
+    {
+	# a cache directory with the characters of a pattern in its name
+	my $odd = "$dir/p[t]{r}*?~";
+	make_path("$odd/chrome-headless-shell");
+	symlink "$cache/chrome-headless-shell/mac_arm-131.0.6778.204",
+	    "$odd/chrome-headless-shell/mac_arm-131.0.6778.204" or die;
+	local $ENV{PUPPETEER_CACHE_DIR} = $odd;
+	is(App::Greple::md::Mermaid::browser(), $new =~ s/^\Q$cache\E/$odd/r,
+	   'browser: the headless shell in a directory of an odd name');
+	local $App::Greple::md::Mermaid::PLATFORM;
+	is(App::Greple::md::Mermaid::browser(), "$dir/chrome",
+	   'browser: no headless shell on an unknown platform');
     }
     $ENV{PUPPETEER_EXECUTABLE_PATH} = '/my/chrome';
     is(App::Greple::md::Mermaid::browser(), undef, 'browser: no headless shell with PUPPETEER_EXECUTABLE_PATH');
@@ -260,7 +275,7 @@ my $doc = md('doc.md', join '',
     chomp(my $ran  = <$fh>);
     chomp(my $rhom = <$fh>);
     like(Cwd::realpath($ran), qr{^\Q$realcache\E/}, 'mmdc runs under the cache, not in the document dir');
-    isnt($rhom, $ran, 'its home directory is not changed');
+    is($rhom, $ENV{HOME}, 'its home directory is not changed');
 
     require App::Greple::md::Mermaid;
     my $here = Cwd::getcwd();

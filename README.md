@@ -942,11 +942,27 @@ Nothing is fetched from the network for a diagram either: the browser
 of **mmdc** is given a proxy that is not there, so that a remote image
 in a diagram is not shown, and **mmdr** does not fetch anything.
 
-**mmdc** draws in a browser of puppeteer, which looks only for its
-own, and the mermaid-cli of Homebrew comes without one: mdee gives it
-Google Chrome or Chromium when one is found, in `/Applications` of
-macOS or in `PATH` (`google-chrome`, `chromium` and others).
-`PUPPETEER_EXECUTABLE_PATH`, when set, is used instead.
+**mmdc** draws in a browser started by puppeteer, which looks only for
+its own browser of its own version, and the mermaid-cli of Homebrew
+comes without one.  mdee gives it the newest chrome-headless-shell in
+the cache of puppeteer (`PUPPETEER_CACHE_DIR`, or
+`~/.cache/puppeteer`), of any version: a browser made to run without
+a screen, which starts several times faster than Google Chrome, so
+that new diagrams are drawn in about a second instead of four.
+Without one, mdee gives it Google Chrome or Chromium when one is
+found, in `/Applications` of macOS or in `PATH` (`google-chrome`,
+`chromium` and others).  `PUPPETEER_EXECUTABLE_PATH`, when set, is
+used instead of both, and a `mermaid_command` with its own `-p` is
+given no browser.
+
+Homebrew has no package of chrome-headless-shell, and its cask of
+Chromium is disabled (2026-11).  It is downloaded by the tool of
+puppeteer, with **npx** of Node.js, which mermaid-cli needs anyway:
+
+    npx @puppeteer/browsers install chrome-headless-shell --path ~/.cache/puppeteer
+
+Without `--path`, it goes to the current directory, where mdee does
+not look for it.
 
 The look is set by `--config`: `mermaid_theme=NAME` (`default`,
 `dark`, `forest` or `neutral`), `mermaid_background=COLOR` (a color
@@ -969,7 +985,8 @@ a browser, and takes less than a second for a diagram.  It draws the
 text in a font of its own, DejaVu Sans, which has no glyphs for
 Japanese, Chinese or Korean: such text is shown as boxes.
 A command with its own `-p` (the options of puppeteer) is not given
-the proxy, and **mmdr** with its own `-c` is not given the background.
+the proxy or the browser, and **mmdr** with its own `-c` is not given
+the background.
 
 **mmdc** is given the config of Mermaid in a file of `-c`, with
 `useMaxWidth: false` for each type of diagram: without it, Mermaid

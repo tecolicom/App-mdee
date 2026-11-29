@@ -17,6 +17,7 @@ use Encode qw(encode_utf8 decode);
 use File::Basename qw(basename);
 use Digest::SHA qw(sha1_hex);
 use Fcntl qw(O_WRONLY O_CREAT O_EXCL);
+use File::Glob ();
 use File::Spec;
 use File::Temp ();
 use JSON::PP ();
@@ -80,8 +81,40 @@ our @BROWSERS = (
     qw(google-chrome google-chrome-stable chromium chromium-browser),
 );
 
+# The newest chrome-headless-shell that puppeteer has downloaded, in
+# PUPPETEER_CACHE_DIR or ~/.cache/puppeteer: a browser made to run
+# without a screen, which starts several times faster than Google
+# Chrome, and so comes before @BROWSERS.  puppeteer itself takes only
+# the one of the version it was made for.  An empty variable is not
+# set, as to puppeteer, and the path is absolute, for the command is
+# run in another directory (see run).
+sub headless_shell {
+    my($cache) = grep { defined && length } $ENV{PUPPETEER_CACHE_DIR};
+    if (not defined $cache) {
+	my $home = $ENV{HOME};
+	defined $home && length $home or return;
+	$cache = File::Spec->catdir($home, '.cache', 'puppeteer');
+    }
+    $cache = File::Spec->rel2abs($cache);
+    my $pattern = File::Spec->catfile(
+	$cache, 'chrome-headless-shell', '*', 'chrome-headless-shell-*',
+	'chrome-headless-shell');
+    my @found =
+	map  { $_->[1] }
+	sort { $b->[0] cmp $a->[0] }
+	map  { m{-([\d.]+)/[^/]+/[^/]+$}
+		   ? [ join('', map { sprintf '%08d', $_ } split /\./, $1), $_ ]
+		   : () }
+	grep { -f and -x _ }
+	File::Glob::bsd_glob($pattern);
+    $found[0];
+}
+
 sub browser {
     return if $ENV{PUPPETEER_EXECUTABLE_PATH};
+    if (my $shell = headless_shell()) {
+	return $shell;
+    }
     for my $name (@BROWSERS) {
 	for my $file ($name =~ m{/} ? $name
 		      : map { File::Spec->catfile($_, $name) } File::Spec->path) {
@@ -485,10 +518,13 @@ in its own size, not as narrow as the page of the browser, unless
 I<COMMAND> has its own C<-c>, and
 draws in a browser started by puppeteer, which looks only for its
 own (the mermaid-cli of Homebrew has none): unless
-C<PUPPETEER_EXECUTABLE_PATH> is set, it is given Google Chrome or
+C<PUPPETEER_EXECUTABLE_PATH> is set, it is given, as
+C<executablePath>, the newest chrome-headless-shell that puppeteer
+has downloaded (in C<PUPPETEER_CACHE_DIR> or F<~/.cache/puppeteer>),
+which starts several times faster, or else Google Chrome or
 Chromium, the first found of C<@BROWSERS> (the applications of macOS,
 and C<google-chrome>, C<google-chrome-stable>, C<chromium> and
-C<chromium-browser> in C<PATH>), as C<executablePath>.  The browser is given a proxy that is
+C<chromium-browser> in C<PATH>).  The browser is given a proxy that is
 not there, so that a diagram fetches nothing from the network; this
 is not done when I<COMMAND> has its own C<-p>
 (C<--puppeteerConfigFile>).

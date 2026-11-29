@@ -5,6 +5,7 @@ use Test::More;
 use open qw(:std :encoding(utf-8));
 
 use File::Temp qw(tempdir);
+use File::Path qw(make_path);
 
 use lib '.';
 use t::Util;
@@ -176,12 +177,59 @@ my $doc = md('doc.md', join '',
     open my $fh, '>', "$dir/chrome" or die; close $fh; chmod 0755, "$dir/chrome";
     local @App::Greple::md::Mermaid::BROWSERS = ("$dir/none/chrome", "$dir/chrome");
     local $ENV{PUPPETEER_EXECUTABLE_PATH};
+    local $ENV{PUPPETEER_CACHE_DIR} = "$dir/none";
     is(App::Greple::md::Mermaid::browser(), "$dir/chrome", 'browser: the first found');
     local @App::Greple::md::Mermaid::BROWSERS = ('chrome');
     local $ENV{PATH} = "$dir/none:$dir";
     is(App::Greple::md::Mermaid::browser(), "$dir/chrome", 'browser: a name in PATH');
     $ENV{PUPPETEER_EXECUTABLE_PATH} = '/my/chrome';
     is(App::Greple::md::Mermaid::browser(), undef, 'browser: none with PUPPETEER_EXECUTABLE_PATH');
+}
+
+# the newest chrome-headless-shell of puppeteer comes before @BROWSERS
+{
+    require App::Greple::md::Mermaid;
+    my $cache = "$dir/pptr";
+    my $shell = sub {
+	my($build, $mode) = @_;
+	my $d = "$cache/chrome-headless-shell/$build/chrome-headless-shell-mac-arm64";
+	make_path($d);
+	open my $fh, '>', "$d/chrome-headless-shell" or die; close $fh;
+	chmod $mode // 0755, "$d/chrome-headless-shell";
+	"$d/chrome-headless-shell";
+    };
+    $shell->('mac_arm-9.0.0.1');
+    my $new = $shell->('mac_arm-131.0.6778.204');
+    $shell->('mac_arm-143.0.7499.40', 0644);	# not executable
+    local @App::Greple::md::Mermaid::BROWSERS = ("$dir/chrome");
+    local $ENV{PUPPETEER_EXECUTABLE_PATH};
+    local $ENV{PUPPETEER_CACHE_DIR} = $cache;
+    is(App::Greple::md::Mermaid::browser(), $new, 'browser: the newest headless shell');
+    {
+	local $ENV{PUPPETEER_CACHE_DIR};
+	local $ENV{HOME} = "$dir/home";
+	make_path("$dir/home/.cache");
+	symlink $cache, "$dir/home/.cache/puppeteer" or die;
+	is(App::Greple::md::Mermaid::browser(), $new =~ s/^\Q$cache\E/$dir\/home\/.cache\/puppeteer/r,
+	   'browser: the headless shell in ~/.cache/puppeteer');
+	local $ENV{PUPPETEER_CACHE_DIR} = '';
+	is(App::Greple::md::Mermaid::browser(), $new =~ s/^\Q$cache\E/$dir\/home\/.cache\/puppeteer/r,
+	   'browser: an empty PUPPETEER_CACHE_DIR is not set');
+    }
+    {
+	require Cwd;
+	my $cwd = Cwd::getcwd();
+	chdir $dir or die;
+	local $ENV{PUPPETEER_CACHE_DIR} = 'pptr';
+	my $got = App::Greple::md::Mermaid::browser();
+	chdir $cwd or die;
+	# the same file, by an absolute path (/var is /private/var on macOS)
+	ok(defined $got && File::Spec->file_name_is_absolute($got)
+	   && (stat $got)[1] == (stat $new)[1],
+	   'browser: the headless shell by an absolute path');
+    }
+    $ENV{PUPPETEER_EXECUTABLE_PATH} = '/my/chrome';
+    is(App::Greple::md::Mermaid::browser(), undef, 'browser: no headless shell with PUPPETEER_EXECUTABLE_PATH');
 }
 
 # without a command, the first of mmdc and mmdr found in PATH

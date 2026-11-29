@@ -1564,7 +1564,9 @@ sub table_regions {
     # but the rows of an image: remove_controls() takes them out of the
     # text
     return match_regions(pattern => qr/^[^\n]*[$INTACT_SEP$GROUP_SEP][^\n]*\n/m) if intact('table');
-    match_regions(pattern => qr/ (?= (?:$row)*? $sep ) (?:$row){3,} /x);
+    # anchored at the start of a line: tried at every position, the
+    # lookahead would read each long line to its end again and again
+    match_regions(pattern => qr/ ^ (?= (?:$row)*? $sep ) (?:$row){3,} /xm);
 }
 
 #
@@ -2087,7 +2089,9 @@ define {ITEM_MARK}   (?:{LIST_MARKER}|{DEF_MARK})
 # the group: any sequence (SGR) would take the opening of a span that
 # follows, and every continuation line would start inside that span.
 define {AUTOINDENT}  ^\h*(?<q>{QUOTE_MARKS})(?:\h*{ITEM_MARK}\h+|\h+)?
-define {DEFINITION}  (?:\A|\G\n|\n\n).+\n\n?( {0,2}{DEF_MARK}\h+.*\n)
+# \h++ does not give the spaces back one by one, each to read the rest
+# of the line again, when the last line has no newline
+define {DEFINITION}  (?:\A|\G\n|\n\n).+\n\n?( {0,2}{DEF_MARK}\h++.*\n)
 
 option --fold-by \
     -Mtee "&ansifold" --crmode \

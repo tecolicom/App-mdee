@@ -498,6 +498,19 @@ THEME
     is($?, 0, '--theme=FILE loads successfully');
     like($out_file, qr/Crimson/, '--theme=FILE applies theme colors');
 
+    # A file in the current directory with the name of a theme is not
+    # run: only a name with a slash is a file
+    my $cwd_dir = "$tmpdir/cwd";
+    mkdir $cwd_dir or die;
+    open my $cfh, '>', "$cwd_dir/hashed" or die;
+    print $cfh "echo CWD-THEME-RAN >&2\n";
+    close $cfh;
+    my $cwd_out = `cd $cwd_dir && XDG_CONFIG_HOME=$tmpdir $mdee --dryrun --mode=light $test_md 2>&1`;
+    is($?, 0, 'the default themes load with a file named hashed here');
+    unlike($cwd_out, qr/CWD-THEME-RAN/, 'the file named hashed here is not run');
+    my $cwd_path = `cd $cwd_dir && XDG_CONFIG_HOME=$tmpdir $mdee --dryrun --mode=light --theme=./hashed $test_md 2>&1`;
+    like($cwd_path, qr/CWD-THEME-RAN/, 'it is run when given as ./hashed');
+
     # Test nonexistent theme produces error
     my $err = `XDG_CONFIG_HOME=$tmpdir $mdee --dryrun --mode=light --theme=nonexistent $test_md 2>&1`;
     isnt($?, 0, 'nonexistent theme fails');

@@ -38,6 +38,11 @@ for (my $i = 0; $i < @ARGV; $i++) {
 open my $log, '>>', $ENV{STUB_LOG} or die;
 print $log "@ARGV\n";
 close $log;
+if ($ENV{STUB_CWD}) {
+    require Cwd;
+    open my $cwd, ">", $ENV{STUB_CWD} or die;
+    print $cwd Cwd::getcwd(), "\n", ($ENV{HOME} // ''), "\n";
+}
 $opt{-i} =~ /\.(mmd|md)$/ or exit 2;
 my $md = $1 eq 'md';
 my $text = do { open my $in, '<', $opt{-i} or die; local $/; <$in> };
@@ -193,5 +198,46 @@ my $doc = md('doc.md', join '',
     local $ENV{PATH} = "$dir/none";
     is(App::Greple::md::Mermaid::default_command(), 'mmdc', 'PATH: mmdc when none is found');
 }
+
+# the command is run in a fresh directory of its own with an empty
+# configuration file of puppeteer; the home directory is not changed
+{
+    require Cwd;
+    my $realcache = Cwd::realpath($cache);
+    my $cwd = "$dir/cwd";
+    local $ENV{STUB_CWD} = $cwd;
+    my $new = md('cwd.md', "```mermaid\nflowchart LR\n  C --> D\n```\n");
+    mdee_out("$base,image_types=mermaid,$img", $new);
+    open my $fh, '<', $cwd or die;
+    chomp(my $ran  = <$fh>);
+    chomp(my $rhom = <$fh>);
+    like(Cwd::realpath($ran), qr{^\Q$realcache\E/}, 'mmdc runs under the cache, not in the document dir');
+    isnt($rhom, $ran, 'its home directory is not changed');
+
+    require App::Greple::md::Mermaid;
+    my $here = Cwd::getcwd();
+    mkdir "$dir/repo";
+    chdir "$dir/repo" or die;
+    my $pwd = "$dir/pwd";
+    my @pwd = ($^X, '-MCwd', '-e', <<'PERL');
+opendir my $d, ".";
+my @e = sort grep !/^\.\.?$/, readdir $d;
+my $c = do { local(@ARGV, $/) = ".puppeteerrc.json"; <> } // "";
+print Cwd::getcwd(), "\n", $ENV{HOME}, "\n", "@e", "\n", $c;
+PERL
+    local $ENV{HOME} = "$dir/home";
+    App::Greple::md::Mermaid::run({ out => $pwd }, @pwd);
+    my($rcwd, $rhome, $entries, $config) = split /\n/, slurp($pwd);
+    like(Cwd::realpath($rcwd), qr{^\Q$realcache\E/}, 'run: in a directory under the cache');
+    isnt(Cwd::realpath($rcwd), Cwd::realpath("$dir/repo"), 'run: not the current directory');
+    is($rhome, "$dir/home", 'run: the home directory is kept');
+    is($entries, '.puppeteerrc.json', 'run: only the configuration file is there');
+    is($config, '{}', 'run: and it is empty');
+    symlink $^X, "$dir/repo/perl-here" or die;
+    ok(App::Greple::md::Mermaid::run({ out => $pwd }, './perl-here', '-e', 'print 1'),
+       'run: a command by a relative path is found');
+    chdir $here or die;
+}
+sub slurp { open my $fh, '<', shift or die; local $/; <$fh> }
 
 done_testing;

@@ -16,6 +16,7 @@ our @EXPORT_OK = qw(diagram_files);
 use Encode qw(encode_utf8 decode);
 use File::Basename qw(basename);
 use Digest::SHA qw(sha1_hex);
+use Fcntl qw(O_WRONLY O_CREAT O_EXCL);
 use File::Spec;
 use File::Temp ();
 use JSON::PP ();
@@ -99,7 +100,9 @@ sub browser {
 # they must on paper, where ansi2pdf reads them after greple, and are
 # left for the system to clean up; one that is gone is drawn again.
 sub cache_dir {
-    my $dir = File::Spec->catdir(File::Spec->tmpdir, "mdee-mermaid-$>");
+    # absolute, for the command is run in another directory (see run)
+    my $dir = File::Spec->rel2abs(
+	File::Spec->catdir(File::Spec->tmpdir, "mdee-mermaid-$>"));
     -e $dir or mkdir $dir, 0700;
     my @st = lstat $dir or return;
     -d _ && $st[4] == $> or return;
@@ -354,11 +357,27 @@ sub draw {
 # standard output and standard error written to the files of
 # { out => FILE, err => FILE } given first.
 # True when it ends with success.
+#
+# The command is run in a fresh directory of its own, which only the
+# user can write, with an empty configuration of puppeteer, $NO_CONFIG,
+# so that it runs the same wherever mdee is run.  A command given by a
+# relative path is made absolute first; the files given to it are in
+# the cache directory, by absolute paths.
+our $NO_CONFIG = '.puppeteerrc.json';
+
 sub run {
     my $to = ref $_[0] eq 'HASH' ? shift : {};
     my @cmd = @_;
+    $cmd[0] = File::Spec->rel2abs($cmd[0]) if $cmd[0] =~ m{/};
+    my $base = cache_dir() // return;
+    my $dir = eval { File::Temp->newdir(DIR => $base) } or return;
+    sysopen my $fh, File::Spec->catfile("$dir", $NO_CONFIG),
+	O_WRONLY | O_CREAT | O_EXCL, 0600 or return;
+    print $fh "{}\n";
+    close $fh or return;
     my $pid = fork // return;
     if ($pid == 0) {
+	chdir "$dir" or POSIX::_exit(127);
 	open STDIN,  '<', File::Spec->devnull;
 	open STDOUT, '>', $to->{out} // File::Spec->devnull or POSIX::_exit(127);
 	open STDERR, '>', $to->{err} // File::Spec->devnull;
@@ -453,6 +472,11 @@ Python before its error is left out of the message.
 Without I<COMMAND>, it is mmdc, which is Mermaid itself and draws
 the diagrams as GitHub does, or mmdr when only that is found in
 C<PATH>.
+
+I<COMMAND> is run in a fresh directory of its own, so that it runs
+the same wherever mdee is run.  A command given by a relative path is
+found from the current directory, but a relative path among its
+arguments is taken from that directory.
 
 mmdc is given the look by its options (C<-b>, C<-s>, C<-t>), the
 config of Mermaid in a file of C<-c> with C<useMaxWidth: false> for

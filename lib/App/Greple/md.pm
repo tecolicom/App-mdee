@@ -299,7 +299,9 @@ Available parameters:
                     png, jpeg and gif; the rows of an image are put
                     below a line which is an image, and its data is
                     sent to the terminal (default: none, no images);
-                    see Text::ANSI::Image; mermaid draws the diagrams
+                    the width and height of an HTML <img> are its
+                    size in points, as in a browser; see
+                    Text::ANSI::Image; mermaid draws the diagrams
                     of fenced code blocks of mermaid below them
                     (App::Greple::md::Mermaid)
     image_rows      maximum rows of an image (default: 0, the
@@ -1360,13 +1362,21 @@ my %colorize = (
             my $at = @App::Greple::md::refill_lines
                 ? 1 + (restore(substr($_, 0, $-[0])) =~ tr/\n//) : 0;
             my($line, $url, $attr) = @+{qw(line url attr)};
+            # the width and height of an <img> are its size in points
+            # (pixels of CSS), as a browser shows it; a percentage is not
+            # taken
+            my @size;
             if (defined $attr) {
                 ($url) = $attr =~ m{\bsrc\h*=\h*(?|"([^"]*)"|'([^']*)'|([^\s"'>]+))}i;
+                @size = map {
+                    $attr =~ m{(?<![-\w])$_\h*=\h*(["']?)\h*(\d+(?:\.\d+)?)(?:px)?\h*\1(?=[\s/>]|\z)}i ? $2 : undef
+                } qw(width height);
             }
             my $file = defined $url ? local_path($url, $dir) : undef;
             my @rows = $file ? $img->rows($file,
                 width => $width,
                 rows  => $config->{image_rows},
+                (grep { defined } @size) ? (size => \@size) : (),
             ) : ();
             @rows = align_rows($img, $width, @rows);
             if (@rows) {

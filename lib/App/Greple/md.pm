@@ -553,7 +553,8 @@ terminal), with the name of the command on its top, in the
 C<message> color; a long line is folded in the box, and the box is
 kept in one pane, as an image is (C<intact=image>).  Only a command
 that fails with something written to the standard error has one; a
-command that is not installed has none.  The message of B<mmdr>,
+command that is not installed has none, but one given by
+C<mermaid_command> has C<not found>.  The message of B<mmdr>,
 when a Mermaid diagram cannot be drawn, goes below the closing
 fence, in place of the diagram:
 

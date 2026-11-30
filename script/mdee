@@ -651,7 +651,7 @@ run_greple() {
     fi
 
     # Add fold/table/rule/heading_markup params
-    [[ $fold  ]] && config_params+=("fold=1,fold_width=$fold_width,fold_runin=$runin,fold_runout=$runout" "table_width=$table_width")
+    [[ $fold  ]] && config_params+=("fold=1,fold_width=$fold_width,fold_runin=$runin,fold_runout=$runout,fold_boundary=$boundary" "table_width=$table_width")
     [[ $_intact_parts ]] && config_params+=("intact=$_intact_parts")
     [[ $_image ]] && config_params+=("image_types=$_image" ${_image_params[@]+"${_image_params[@]}"})
     [[ $table ]] && config_params+=("table=1") || config_params+=("table=0")
@@ -1422,15 +1422,17 @@ in by the width kept free, not more.
 
 =item B<--boundary>=C<word>|C<space>|C<none>
 
-Set where L<ansicolumn(1)|App::ansicolumn> may break a line when nup
-folds the panes, as its C<--boundary> option: C<word> (default) does
-not break inside an alphanumeric word, C<space> not inside a sequence
-of non-space characters, and C<none> breaks anywhere.  Lists, tables
-and the paragraphs joined by C<--refill> are folded by the md module
-at word boundaries, and this option keeps the other paragraphs, which
-are folded by nup, in step with them.  The value is given to nup,
-which gives it to ansicolumn after F<~/.ansicolumnrc>, so it takes
-precedence over the value there.
+Set where a line may be broken when it is folded, as the
+C<--boundary> option of L<ansifold(1)|App::ansifold> and
+L<ansicolumn(1)|App::ansicolumn>: C<word> (default) does not break
+inside an alphanumeric word, C<space> not inside a sequence of
+non-space characters, so that C<rabbit-hole> is not broken after the
+hyphen, and C<none> breaks anywhere.  The value is given both to the
+md module (C<fold_boundary>), which folds lists, block quotes and the
+paragraphs joined by C<--refill>, and to nup, which folds the other
+paragraphs; nup gives it to ansicolumn after F<~/.ansicolumnrc>, so it
+takes precedence over the value there.  The cells of tables are
+folded by C<table_boundary>.
 
 =back
 

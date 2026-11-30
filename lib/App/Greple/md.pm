@@ -72,7 +72,11 @@ Code blocks, front matter, HTML comments, and tables are
 excluded from folding.  The fold width is controlled by the
 C<fold_width> config parameter (default: 80), and the run-in and
 run-out widths for line breaking (kinsoku) by C<fold_runin> and
-C<fold_runout> (default: 4, as in ansifold).
+C<fold_runout> (default: 4, as in ansifold), and where a line may be
+broken by C<fold_boundary>: C<word> (default) does not break inside
+an alphanumeric word, C<space> not inside a sequence of non-space
+characters, and C<none> breaks anywhere, as the C<--boundary> option
+of ansifold.
 
     greple -Mmd -- --fold file.md
     greple -Mmd::config(fold_width=60) -- --fold file.md
@@ -257,6 +261,8 @@ Available parameters:
     fold_width      fold width in columns (default: 80)
     fold_runin      run-in width in folded lines (default: 4)
     fold_runout     run-out width in folded lines (default: 4)
+    fold_boundary   where a folded line may be broken: word, space or
+                    none (default: word)
     refill          join the lines of paragraphs (default: 0)
     refill_parser   cmark (the CommonMark module), mdperl (Markdown::Perl)
                     or pandoc (default: the first that is there, in
@@ -681,6 +687,7 @@ my $config = Getopt::EX::Config->new(
     fold_width      => 80,       # fold width
     fold_runin      => 4,        # run-in width in folded lines (ansifold default)
     fold_runout     => 4,        # run-out width in folded lines (ansifold default)
+    fold_boundary   => 'word',   # where a folded line may be broken
     table           => 1,        # table formatting
     table_trim      => 1,        # trim cell content whitespace
     table_width     => 0,        # table width; wrap over-wide cells (0 = off)
@@ -805,7 +812,7 @@ sub finalize {
     no_user_settings(qw(ansicolumn ansifold));
     $config->deal_with($argv,
                        "mode|m=s", "base_color|B=s",
-                       "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i",
+                       "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
                        "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f",
@@ -820,7 +827,9 @@ sub finalize {
         $config->{heading_markup} = 'all';
     }
     if (my $w = $config->{fold_width}) {
-        my $fold = join ' ', '--fold-by', $w, @{$config}{qw(fold_runin fold_runout)};
+        $config->{fold_boundary} =~ /^(?:word|space|none)$/
+            or die "fold_boundary: word, space or none expected: $config->{fold_boundary}\n";
+        my $fold = join ' ', '--fold-by', $w, @{$config}{qw(fold_runin fold_runout fold_boundary)};
         $mod->setopt('--fold', $fold);
         if ($config->{fold}) {
             my @default = $mod->default;
@@ -2100,7 +2109,7 @@ option --fold-by \
     -Mtee "&ansifold" --crmode \
         --autoindent='{AUTOINDENT}' \
         --keepindent=named \
-        --smart --width=$<shift> --runin=$<shift> --runout=$<shift> \
+        --smart --width=$<shift> --runin=$<shift> --runout=$<shift> --boundary=$<shift> \
     -- \
     --exclude {CODE_BLOCK} \
     --exclude {COMMENT} \

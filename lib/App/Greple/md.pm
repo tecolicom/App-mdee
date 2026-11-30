@@ -2078,7 +2078,7 @@ define {LIST_ITEM}   ^\h*{LIST_MARKER}\h+.*\n
 define {QUOTE_LINE}  ^ {0,3}(?:{SGR}>\h?)+.*\n
 # The quote markers with their colors, and the mark of a list item or
 # of a definition, colored or not
-define {QUOTE_MARKS} (?:{SGR}>\h?)*{SGR_END}
+define {QUOTE_MARKS} (?:{SGR}>[\x20\t]?)*{SGR_END}
 define {DEF_MARK}    {SGR}[:~]{SGR_END}
 define {ITEM_MARK}   (?:{LIST_MARKER}|{DEF_MARK})
 # The prefix of a folded line's continuation lines: the quote markers
@@ -2089,7 +2089,9 @@ define {ITEM_MARK}   (?:{LIST_MARKER}|{DEF_MARK})
 # After the markers only reset and erase sequences (SGR_END) belong to
 # the group: any sequence (SGR) would take the opening of a span that
 # follows, and every continuation line would start inside that span.
-define {AUTOINDENT}  ^\h*(?<q>{QUOTE_MARKS})(?:\h*{ITEM_MARK}\h+|\h+)?
+# Spaces and tabs only, not \h, which takes the full-width space
+# (U+3000) too: it starts a paragraph in Japanese and is not an indent.
+define {AUTOINDENT}  ^[\x20\t]*(?<q>{QUOTE_MARKS})(?:[\x20\t]*{ITEM_MARK}[\x20\t]+|[\x20\t]+)?
 # \h++ does not give the spaces back one by one, each to read the rest
 # of the line again, when the last line has no newline
 define {DEFINITION}  (?:\A|\G\n|\n\n).+\n\n?( {0,2}{DEF_MARK}\h++.*\n)

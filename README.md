@@ -932,22 +932,19 @@ which has no directory.
 
 ## Size
 
-An image is as large as a web browser shows it: a pixel of the image
-is a point (a pixel of CSS), on a Retina display and on others.  The
-size of a cell in points is asked of iTerm2; with other terminals, set
-`TERM_CELLSIZE` in the shell, as [Text::ANSI::Image](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AImage) prints it:
-
-    eval "$(perl -MText::ANSI::Image=shellenv -e shellenv)"
-
-Without it, a pixel of the image is a pixel of the screen, and an image
-is half as large on a Retina display.
+An image takes as much of the width of the text as in a web browser:
+a cell is 8 pixels of the image wide and 17 high, about a character of
+a web page, whatever the display and the font.  The image grows with
+the font, as an image of a web page does when the page is zoomed, and
+the output is the same on any terminal.  `TERM_CELLSIZE`, as
+`10x20`, takes another size; see [Text::ANSI::Image](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AImage).
 
 The `width` and `height` of an HTML `<img>` are its size in
-points, as in a browser, and one of them alone keeps the aspect ratio;
-a percentage is not taken.  An image of a README with
-`<img width="600">` is as large as on GitHub.  An image of high
-resolution, with twice as many pixels as its size, is drawn finer on a
-Retina display, as in a browser.
+pixels of CSS, as in a browser, and one of them alone keeps the aspect
+ratio; a percentage is not taken.  An image of a README with
+`<img width="600">` takes as much of the text as on GitHub.  An
+image of high resolution, with twice as many pixels as its size, is
+drawn finer on a Retina display, as in a browser.
 
 An image is reduced to fit within the fold width and within the
 terminal height minus four lines.  With nup, an

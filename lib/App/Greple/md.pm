@@ -300,7 +300,7 @@ Available parameters:
                     below a line which is an image, and its data is
                     sent to the terminal (default: none, no images);
                     the width and height of an HTML <img> are its
-                    size in points, as in a browser; see
+                    size in pixels of CSS, as in a browser; see
                     Text::ANSI::Image; mermaid draws the diagrams
                     of fenced code blocks of mermaid below them
                     (App::Greple::md::Mermaid)
@@ -520,7 +520,7 @@ body.
 =head2 Block Elements
 
     LABEL            LIGHT / DARK
-    blockquote       ${base}
+    blockquote       L20 / L10
     horizontal_rule  L15
     comment          ${base}+r60
     definition_mark  L20 / L10
@@ -762,7 +762,7 @@ my %default_colors = (
     strike          => 'X',
     emphasis_mark   => 'L18',
     definition_mark => 'L20',
-    blockquote      => '${base}',
+    blockquote      => 'L20',        # as dim as the fence of a code block
     horizontal_rule => 'L15',
 );
 
@@ -784,6 +784,7 @@ my %dark_overrides = (
     h6              => '${base}D',
     emphasis_mark   => 'L10',
     definition_mark => 'L10',
+    blockquote      => 'L10',
 );
 
 sub default_theme {
@@ -1362,9 +1363,8 @@ my %colorize = (
             my $at = @App::Greple::md::refill_lines
                 ? 1 + (restore(substr($_, 0, $-[0])) =~ tr/\n//) : 0;
             my($line, $url, $attr) = @+{qw(line url attr)};
-            # the width and height of an <img> are its size in points
-            # (pixels of CSS), as a browser shows it; a percentage is not
-            # taken
+            # the width and height of an <img> are its size in pixels of
+            # CSS, as a browser shows it; a percentage is not taken
             my @size;
             if (defined $attr) {
                 ($url) = $attr =~ m{\bsrc\h*=\h*(?|"([^"]*)"|'([^']*)'|([^\s"'>]+))}i;

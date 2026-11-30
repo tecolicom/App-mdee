@@ -673,7 +673,7 @@ The md module's `active()` function checks show flags and skips regex substituti
 
 Bold/italic/strike patterns use `$SKIP_CODE` as first alternative to skip code spans. Named captures `(?<m>...)` (markers) and `(?<t>...)` (content) with `\g{m}` backreference prevent mixing (`**...__`).
 
-- `(?<![\\\w])` / `(?!\w)`: Word boundaries for `_`/`__` (prevents `foo_bar_baz`)
+- `$US_OPEN` (`(?<![\\\w])`, or right after `\e[m`/`\e[K`) / `(?!\w)`: Word boundaries for `_`/`__`/`___` (prevents `foo_bar_baz`); the end of a sequence of color counts as a boundary, because a span colored before (`**x**_H_`, `` `c`_d_ ``) ends with the letter of `\e[m` or `\e[K`, which `\w` would take as a word (fixed 2026-11-30; pandoc reads both as emphasis)
 - `(?<!\*)` / `(?!\*)`: Distinguishes `*italic*` from `**bold**`
 - `flanking($delim)`: returns the opener and closer patterns of `*` or `**`, left-flanking and right-flanking as in CommonMark (so `L*=50, a*=68` is not italic, while `2*3*4` is), or by the markdown-cjk-friendly rules with `cjk_friendly=1`; see "Flanking Rules and Japanese Text" under Limitations
 - `mark_color($type, $text)`: Uses `${type}_mark` if in colormap, falls back to `emphasis_mark`

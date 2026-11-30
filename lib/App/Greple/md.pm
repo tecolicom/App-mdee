@@ -1184,6 +1184,12 @@ sub shift_refill_lines {
     }
 }
 
+# Before an opening _: not a word character nor a backslash, as
+# CommonMark has it, or the end of a sequence of color (\e[m, \e[K),
+# which a span colored before (bold, code) ends with: the mark (** or a
+# backtick) before it is punctuation, not a part of a word.
+my $US_OPEN = qr/(?:(?<![\\\w])|(?<=\e\[[mK]))/;
+
 my %colorize = (
 
     front_matter => Step(sub {
@@ -1428,7 +1434,7 @@ my %colorize = (
         s{$SKIP_CODE|(?<!\\)(?<m>\*\*\*)(?<t>.*?)(?<!\\)\g{m}}{
             protect(mark_color('bold', $+{m}) . md_color('bold', md_color('italic', $+{t})) . mark_color('bold', $+{m}))
         }gep;
-        s{$SKIP_CODE|(?<![\\\w])(?<m>___)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
+        s{$SKIP_CODE|$US_OPEN(?<m>___)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
             protect(mark_color('bold', $+{m}) . md_color('bold', md_color('italic', $+{t})) . mark_color('bold', $+{m}))
         }gep;
     }),
@@ -1439,14 +1445,14 @@ my %colorize = (
         s{$SKIP_CODE|(?<!\\)(?<m>$open)(?<t>(?:(?!$open).)*?)(?<!\\)$close}{
             mark_color('bold', $+{m}) . md_color('bold', $+{t}) . mark_color('bold', $+{m})
         }gep;
-        s{$SKIP_CODE|(?<![\\\w])(?<m>__)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
+        s{$SKIP_CODE|$US_OPEN(?<m>__)(?<t>.*?)(?<!\\)\g{m}(?!\w)}{
             mark_color('bold', $+{m}) . md_color('bold', $+{t}) . mark_color('bold', $+{m})
         }gep;
     }),
 
     italic => Step(italic => sub {
         my($open, $close) = flanking('*');
-        s{$SKIP_CODE|(?<![\\\w])(?<m>_)(?<t>(?:(?!_).)+)(?<!\\)\g{m}(?!\w)}{
+        s{$SKIP_CODE|$US_OPEN(?<m>_)(?<t>(?:(?!_).)+)(?<!\\)\g{m}(?!\w)}{
             mark_color('italic', $+{m}) . md_color('italic', $+{t}) . mark_color('italic', $+{m})
         }gep;
         s{$SKIP_CODE|(?<![\\*])(?<m>$open)(?<t>(?:(?!\*).)+)(?<!\\)$close(?!\*)}{

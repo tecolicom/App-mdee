@@ -159,7 +159,7 @@ The `default` associative array supports:
 | `default[lateral]` | `--lateral` | `1` |
 | `default[keep]` | `--keep` | `table=all` |
 
-`default[lateral]` is left out where nup cannot make the row (`-w`, rows, PDF; with `--parallel`, App::nup 1.17 puts the files side by side in one row), while `-L` given with `-w` is an error; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
+`--lateral` and `default[lateral]` are both left out with `-o`, which writes the pages as without it (as nup does); `default[lateral]` is also left out where nup cannot make the row (`-w`, rows, PDF; with `--parallel`, App::nup 1.17 puts the files side by side in one row), while `-L` given with `-w` is an error; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
 
 Priority: command-line option > config default > built-in default.
 

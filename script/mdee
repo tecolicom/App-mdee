@@ -389,7 +389,10 @@ pane=${BASH_REMATCH[1]} _rows=${BASH_REMATCH[3]}
 # and PDF, and -w would make rows of it
 # again, so the config default is left out with them, and -w is an
 # error with the option given.
-if [[ $lateral == _ ]]; then
+if [[ $output ]]; then
+    # -o writes the pages as without it, given or by default
+    lateral=
+elif [[ $lateral == _ ]]; then
     lateral=${default[lateral]:-}
     if [[ $lateral ]] && { (( width > 0 )) || [[ $_rows || $_paper || $output ]] ||
            [[ " ${pass_nup[*]} " =~ \ --(row|grid)= ]]; }; then
@@ -1692,8 +1695,9 @@ space and C<b> of C<less> move by the screen as usual, while C<h> and
 C<l> move by one page; see L<nup(1)|App::nup> for the keys and the
 build of C<less> that keeps the pages at the edge of the screen.  A
 single pane goes to nup as well, so that the pages can be shifted one
-by one.  It cannot be used with C<--width>,
-and nup refuses it with rows (C<-C2,2>, C<-R>, C<-G>) and PDF output.
+by one.  It is ignored with C<-o>, which writes the pages as without
+it.  It cannot be used with C<--width>, and nup refuses it with rows
+(C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
 With C<--parallel>, the files go on to the right in the same way,
 each file a column scrolled up and down as usual; see C<--parallel>.
 C<default[lateral]=1> in the configuration file makes it the default;

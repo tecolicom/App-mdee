@@ -2085,3 +2085,6 @@ http://www.genpaku.org/alice01/alice01j.html
 アリスがおちていった先のオーストラリアにて  
 山形浩生（hiyori13@alum.mit.edu）
 
+---
+
+この Markdown は、山形浩生訳『不思議の国のアリス』（http://www.genpaku.org/alice01/）をもとに作り、挿絵を加えたものです。翻訳の利用条件は、冒頭の版権表示のとおりです。挿絵はジョン・テニエルによるもので、パブリックドメインです。Wikimedia Commons にあるスキャンを縮小して使っています。

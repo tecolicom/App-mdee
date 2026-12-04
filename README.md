@@ -25,7 +25,9 @@ mdee - em·dee, Markdown Easy on the Eyes
      -L  --[no-]lateral     all pages in one row, scrolled sideways
          --[no-]rule        use Unicode rules for tables (default: on)
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
-         --keep TYPE=WHAT   kept in one pane: table=none|row|head|all (default: table=head)
+         --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
+                            heading-with=N (lines after a heading)
+                            (default: table=head,heading-with=1)
          --cat-v            visualize whitespace via cat-v
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
      -w  --width=#          output width (default: terminal width)
@@ -464,8 +466,9 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     that a pane does not end inside it.  The block goes to the next pane
     when that part does not fit in the rest of the pane.  The option can
     be repeated, and the settings can be joined by commas:
-    `--keep table=all`.  `table` is the only _TYPE_ for now, with
-    these values of _WHAT_ (default: `head`):
+    `--keep table=all,heading-with=3`.
+
+    `table` takes these values of _WHAT_ (default: `head`):
 
     - `none`
 
@@ -488,6 +491,17 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
 
     This has an effect only when tables are kept intact: with nup, when
     folding and table formatting are on, and without `--cat-v`.
+
+    `heading-with` takes the number of lines of text after a heading that
+    are kept in one pane with it (default: 1), or all of them when they
+    are fewer, so that a heading is not left alone at the bottom of a pane.
+    The first line of a paragraph which goes on in the next pane is not
+    left there either, and the heading goes with it.  When a table or an
+    image follows the heading, it is what is kept in one pane of it, and
+    headings in a row are kept together.  An image which would fill a pane
+    is made lower, for the headings before it.  `heading-with=0` keeps
+    nothing.  This has an effect with nup, and without `--cat-v`.
+
     `default[keep]` in the configuration file gives the settings of the
     types not given on the command line: `default[keep]=table=all`.
 

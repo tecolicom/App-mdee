@@ -342,9 +342,9 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     line break (two or more spaces or a backslash at the end of a line)
     is kept.
 
-    Lines are joined with one space, or with nothing after a fullwidth
-    punctuation character and between two characters of a script that is
-    written without spaces, as [ansifold(1)](https://metacpan.org/pod/App%3A%3Aansifold) does.  When
+    Lines are joined with one space, or with nothing before and after a
+    fullwidth punctuation character and between two characters of a script
+    that is written without spaces, as [ansifold(1)](https://metacpan.org/pod/App%3A%3Aansifold) does.  When
     fold is enabled, the joined paragraphs are folded to the fold width
     like list items; otherwise each is one long line.
 
@@ -792,8 +792,9 @@ bold text, etc.).
     `l` move by one page; see [nup(1)](https://metacpan.org/pod/App%3A%3Anup) for the keys and the
     build of `less` that keeps the pages at the edge of the screen.  A
     single pane goes to nup as well, so that the pages can be shifted one
-    by one.  It cannot be used with `--width`,
-    and nup refuses it with rows (`-C2,2`, `-R`, `-G`) and PDF output.
+    by one.  It is ignored with `-o`, which writes the pages as without
+    it.  It cannot be used with `--width`, and nup refuses it with rows
+    (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
     With `--parallel`, the files go on to the right in the same way,
     each file a column scrolled up and down as usual; see `--parallel`.
     `default[lateral]=1` in the configuration file makes it the default;

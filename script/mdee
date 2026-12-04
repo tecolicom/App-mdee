@@ -1218,9 +1218,9 @@ blocks, front matter and everything else stay as written.  A hard
 line break (two or more spaces or a backslash at the end of a line)
 is kept.
 
-Lines are joined with one space, or with nothing after a fullwidth
-punctuation character and between two characters of a script that is
-written without spaces, as L<ansifold(1)|App::ansifold> does.  When
+Lines are joined with one space, or with nothing before and after a
+fullwidth punctuation character and between two characters of a script
+that is written without spaces, as L<ansifold(1)|App::ansifold> does.  When
 fold is enabled, the joined paragraphs are folded to the fold width
 like list items; otherwise each is one long line.
 

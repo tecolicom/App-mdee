@@ -654,7 +654,7 @@ it under the same terms as Perl itself.
 
 use URI::Escape;
 use List::Util qw(min);
-use Text::ANSI::Fold qw($csi_re $osc_re);
+use Text::ANSI::Fold qw($csi_re $osc_re ansi_unfold);
 use Text::ANSI::Fold::Util qw(ansi_width);
 use Getopt::EX::Config;
 use Getopt::EX::Colormap;
@@ -1600,10 +1600,7 @@ sub table_regions {
 #
 
 # Join the lines of one paragraph (or list item, quote, definition)
-# into a single line.  The rules are those of ansifold's fill_up: the
-# line break after a fullwidth punctuation character and between two
-# characters of a script written without spaces (CJK) is simply
-# removed, any other becomes one space.  A line is left as it is, as
+# into a single line by ansi_unfold.  A line is left as it is, as
 # the start of a new line, when the line before it ends in a hard
 # break (two or more spaces, or a backslash), or when it starts with
 # a list marker, is a horizontal rule, which pandoc may report as
@@ -1613,21 +1610,8 @@ sub table_regions {
 # From the second line on, up to $depth quote markers and the
 # indentation are removed before joining.  A CR before the line
 # break (CRLF file) goes with the line break.
-#
-# The character properties are defined as subroutines in App::ansifold
-# and looked up when the pattern is compiled, so the patterns are
-# built here, after the module is loaded, not at compile time.
 sub refill_block {
     my($lines, $depth) = @_;
-    state $punct  = do {
-        require App::ansifold;
-        my $p = "App::ansifold::InFullwidthPunctuation";
-        qr/\p{$p}/;
-    };
-    state $concat = do {
-        my $p = "App::ansifold::InConcatScript";
-        qr/\p{$p}/;
-    };
     my $prefix = qr/^\h*(?:>\h?){0,$depth}\h*/;
     my $marker = qr/^\h*(?:[*+-]|(?:\d+|#)[.)])\h+/;
     my $hr     = qr/^ {0,3}(?:[-*_][ ]*){3,}\r?$/;
@@ -1643,19 +1627,9 @@ sub refill_block {
             push @out, $line;
             next;
         }
-        my $text = $line =~ s/$prefix//r;
-        $out[-1] =~ s/\r\z//;
-        if ($out[-1] =~ /$punct$/) {
-            $out[-1] .= $text;
-        } elsif ($out[-1] =~ /$concat$/ and $text =~ /^$concat/) {
-            $out[-1] .= $text;
-        } else {
-            $out[-1] =~ s/ +$//;
-            $text =~ s/^ +//;
-            $out[-1] .= " $text";
-        }
+        $out[-1] .= "\n" . $line =~ s/$prefix//r;
     }
-    @out;
+    map { ansi_unfold($_, newline => qr/\r?\n/) } @out;
 }
 
 # The line ranges that refill() joined, as [first, last] in the text

@@ -9,7 +9,7 @@ requires 'URI::Escape';
 requires 'App::ansiecho';
 requires 'App::ansifold', '1.38';
 requires 'App::ansicolumn', '1.74';
-requires 'Term::ANSIColor::Concise', '3.03';
+requires 'Term::ANSIColor::Concise', '3.07';
 
 requires 'App::nup', '1.26';
 requires 'Text::ANSI::Highlight', '0.04';

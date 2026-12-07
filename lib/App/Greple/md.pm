@@ -331,6 +331,15 @@ Available parameters:
                     Notes), and the diagram below it; the code of one
                     that cannot be drawn is shown all the same
                     (default: 1)
+    image_source    0: the line of an image that is shown, the
+                    Markdown or the HTML tags, is not shown: the
+                    image is in its place; an image not found is
+                    shown as it is (default: 1)
+    omit            what is left out of the text, separated by
+                    colons (default: none): "comment", the HTML
+                    comments that are lines of their own (and an
+                    empty line after one, so that no two are left),
+                    and "front_matter"
     note.KIND       border style of ansicolumn for the notes of the
                     KIND, error or source, or none for no border
                     (default: note.error=shadow-box, note.source=box)
@@ -770,6 +779,8 @@ my $config = Getopt::EX::Config->new(
     mermaid_background => '',    # background of the diagrams, a color of CSS (default: #0d1117 in the dark mode, or white)
     mermaid_scale   => 0,        # scale of the diagrams (default: 1.5)
     diagram_source  => 1,        # 0: the code of a diagram drawn is not shown
+    image_source    => 1,        # 0: the line of an image shown is not shown
+    omit            => '',       # what is left out of the text, colon separated (comment, front_matter)
     rule            => 1,        # box-drawing characters for tables
     table_style     => 'lattice', # lattice (or pipe): column separators; 3line, simple: spaces and rules only
     table_gap       => 1,        # columns from a cell to the mark place of the next column
@@ -877,12 +888,16 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=i",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=i", "image_source=i", "omit=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
                        "begin=s" => \@opt_begin,
                        "show=s%" => \%show);
+    for (split /:/, $config->{omit}) {
+        /^(?:comment|front_matter)$/
+            or die "omit: comment or front_matter expected: $_\n";
+    }
     # --hm with no argument gives "": treat as "all"
     my $hm = $config->{heading_markup};
     if (defined $hm && $hm eq '') {
@@ -1460,6 +1475,7 @@ my %colorize = (
     }),
 
     comments => Step(sub {
+        omit_comments() if omit('comment');
         s/(^<!--(?![->])(?s:.*?)-->)/protect(md_color('comment', $1))/mge;
     }),
 
@@ -1516,7 +1532,12 @@ my %colorize = (
                 (grep { defined } @size) ? (size => \@size) : (),
             ) : ();
             @rows = align_rows($img, $width, @rows);
-            if (@rows) {
+            if (@rows and not $config->{image_source}) {
+                # with image_source=0, the rows in place of the line
+                my $keep = intact("image");
+                push @added, [ $at, ($keep ? 1 : scalar @rows) - 1 ];
+                protect(join $keep ? "\x1D" : "\n", @rows) . "\n";
+            } elsif (@rows) {
                 # the line of a shown image is markup only, the Markdown
                 # or the HTML tags: it is put as it is in code_info, as the
                 # info string of a code fence is
@@ -1701,6 +1722,30 @@ my $GROUP_SEP = "\x1D";
 sub intact {
     my $part = shift;
     grep { $_ eq $part } split /:/, $config->{intact} // '';
+}
+
+# Whether the part ("comment") is left out of the text (omit)
+sub omit {
+    my $part = shift;
+    grep { $_ eq $part } split /:/, $config->{omit} // '';
+}
+
+# Leave out the comments which are lines of their own, and the empty
+# line after one that is after an empty line (or at the top), so that
+# no two empty lines are left; the lines joined by refill() below them
+# go up
+sub omit_comments {
+    my @removed;
+    s{^<!--(?![->])(?s:(?!-->).)*?-->\h*(?:\n|\z)(?<next>\n)?}{
+        my($start, $end) = ($-[0], $+[0]);
+        my $blank = $start == 0 || substr($_, $start - 2, 2) eq "\n\n";
+        my $keep = defined $+{next} && !$blank ? "\n" : '';
+        my $gone = restore(substr($_, $start, $end - $start)) =~ tr/\n// - length $keep;
+        my $last = restore(substr($_, 0, $end)) =~ tr/\n//;
+        push @removed, [ $last, -$gone ] if @App::Greple::md::refill_lines;
+        $keep;
+    }mge;
+    shift_refill_lines(@removed);
 }
 
 # Regions of formatted tables, used by --fold-by as --exclude so that
@@ -1948,6 +1993,11 @@ sub begin {
     @refill_lines = @table_shift = ();
     for my $func (begin_functions()) {
         $func->call(@_);
+    }
+    # front matter left out, with the empty lines after it
+    if (omit('front_matter') and defined(my $front = front_matter($_))) {
+        substr($_, 0, length $front) = '';
+        s/\A(?:\r?\n)+//;
     }
     $front_lines = do { my $f = front_matter($_); defined $f ? ($f =~ tr/\n//) + 1 : 0 };
     refill()       if $config->{refill};

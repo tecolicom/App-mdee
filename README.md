@@ -1241,6 +1241,18 @@ is applied in order as a transformation of the default.
 
         widen_chars+=(3248-324F)   # circled numbers on black squares
 
+- `clean`
+
+    Leave out what is not seen in the document rendered, to see the
+    result clearly: the code of a diagram that is drawn, in place of
+    which a note is shown above the diagram (see ["Code"](#code)), the line of an
+    image that is shown, the Markdown or the HTML tags, in place of which
+    the image is shown, HTML comments that are lines of their own, and
+    front matter.  Sets `diagram_source=0`, `image_source=0` and
+    `omit=comment:front_matter`.  The code of a diagram that cannot be
+    drawn is shown all the same, and so are the line of an image that is
+    not found and a comment with text after it on its line.
+
 - `markcell` (default)
 
     In a table that has wrapped cells, mark the first line of every

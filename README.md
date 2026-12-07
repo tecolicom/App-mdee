@@ -1581,6 +1581,29 @@ does not override them.
 
     Draws the images as lines of text by the protocol.
 
+- [glow](https://github.com/charmbracelet/glow)
+
+    Another Markdown reader of the terminal, which also finds the
+    Markdown files of a directory or a Git repository.
+
+- [mdcat](https://github.com/BIRSAx2/mdcat)
+
+    `cat` for Markdown, with images and links in the terminals that can
+    show them.
+
+- [leaf](https://github.com/RivoLink/leaf)
+
+    A full-screen Markdown previewer with a table of contents, search and
+    reload on change.  It draws Mermaid diagrams as text.
+
+- [glowm](https://github.com/atani/glowm)
+
+    Shows Markdown like glow, with Mermaid diagrams as images.
+
+- [mdee in Go](https://github.com/smford/mdee)
+
+    An unrelated viewer of the same name, written in Go.
+
 - [https://github.com/tecolicom/App-mdee](https://github.com/tecolicom/App-mdee)
 
     Repository and bug tracker.

@@ -2555,6 +2555,29 @@ The protocol by which images are shown (see L</IMAGES>).
 
 Draws the images as lines of text by the protocol.
 
+=item L<glow|https://github.com/charmbracelet/glow>
+
+Another Markdown reader of the terminal, which also finds the
+Markdown files of a directory or a Git repository.
+
+=item L<mdcat|https://github.com/BIRSAx2/mdcat>
+
+C<cat> for Markdown, with images and links in the terminals that can
+show them.
+
+=item L<leaf|https://github.com/RivoLink/leaf>
+
+A full-screen Markdown previewer with a table of contents, search and
+reload on change.  It draws Mermaid diagrams as text.
+
+=item L<glowm|https://github.com/atani/glowm>
+
+Shows Markdown like glow, with Mermaid diagrams as images.
+
+=item L<mdee in Go|https://github.com/smford/mdee>
+
+An unrelated viewer of the same name, written in Go.
+
 =item L<https://github.com/tecolicom/App-mdee>
 
 Repository and bug tracker.

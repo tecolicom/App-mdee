@@ -140,6 +140,7 @@ Others are always processed for structural integrity.
               image_link       (![text](url))
               image_missing    (an image whose file is not found)
               message          (a message from a command, below its part)
+              source_note      (what only the code of a diagram not shown says)
 
 Tables and list item folding are controlled by `--table` and
 `--fold` options, not by `--show`.
@@ -729,6 +730,7 @@ bold text, etc.).
         image_link        Image links [![alt](img)](url)
         image_missing     Images whose file is not found
         message           Messages of the commands run (mmdr), not of the text
+        source_note       Notes in place of the code of a diagram (diagram_source=0)
         link_mark         Link/image brackets (overrides emphasis_mark)
         br_mark           <br> breaking a table cell (overrides emphasis_mark)
         blockquote        Blockquote marker (>)
@@ -1022,6 +1024,7 @@ The diagrams are shown where the other images are (see
 
 ```mermaid
 flowchart LR
+  accTitle: The renderers of Mermaid diagrams
   mdee -->|"found in PATH"| mmdc["mmdc<br>mermaid-cli"]
   mdee -.->|"mermaid_command"| mermaidx["mermaidx<br>PyPI"]
   mdee -->|"only mmdr found"| mmdr["mmdr<br>mermaid-rs-renderer"]
@@ -1128,6 +1131,38 @@ makes a diagram as narrow as the page of the browser, about 800
 pixels, and the text of a wide one small.  **mmdc** with its own
 `-c` is not given it, and **mmdr** with its own `-c` is not given
 the background.
+
+## Code
+
+With `--config diagram_source=0`, the code of a diagram that is drawn
+is not shown: it is replaced by a note, and the diagram is shown below
+it as before.  The note is a box as wide as the fold width, with the
+type of the diagram on its top, and what only the code says, which is
+not drawn in the image: the caption in the attributes of pandoc
+(`{.mermaid caption="..."}`), and the title and the description of
+Mermaid for accessibility (`accTitle`, `accDescr`).  A diagram
+without them has the type alone, on the top of an empty box, so that
+it is seen where the code was.
+
+    ```mermaid
+    flowchart LR
+      accTitle: The flow
+      A --> B
+    ```
+
+is shown as
+
+    ┌─ mermaid ───────────────────────────────────────────┐
+    │ The flow                                            │
+    └─────────────────────────────────────────────────────┘
+              (the diagram)
+
+The note is in the color of `source_note`, and `--config
+note.source=STYLE` changes its border, a style of **ansicolumn**, or
+`none` for no border.  With **nup**, the note and the diagram are kept
+each in one pane, apart from each other, so that the diagram may go to
+the next pane while the note stays where the code was.  The code of a
+diagram that cannot be drawn is shown all the same.
 
 ## Cache and Errors
 

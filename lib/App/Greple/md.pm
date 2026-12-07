@@ -238,7 +238,8 @@ C<definition_mark>.
 
 The following elements are always processed and cannot be disabled:
 C<comment>, C<code_block> (C<code_mark>, C<code_info>),
-C<link>, C<image>, C<image_link>, C<image_missing>, C<message>.
+C<link>, C<image>, C<image_link>, C<image_missing>, C<message>,
+C<source_note>.
 Use C<--cm LABEL=> to remove their color without disabling processing.
 
 =head1 CONFIGURATION
@@ -324,6 +325,15 @@ Available parameters:
                     do not show those sent before (default: none)
     image_align     left or center: where an image is put in the fold
                     width, or the terminal width (default: center)
+    diagram_source  0: the code block of a diagram that is drawn
+                    (mermaid in image_types) is not shown: in its
+                    place, the note of what only the code says (see
+                    Notes), and the diagram below it; the code of one
+                    that cannot be drawn is shown all the same
+                    (default: 1)
+    note.KIND       border style of ansicolumn for the notes of the
+                    KIND, error or source, or none for no border
+                    (default: note.error=shadow-box, note.source=box)
     mermaid_command command which draws Mermaid diagrams: mmdc of
                     mermaid-cli, mmdr of mermaid-rs-renderer, or
                     mermaidx of PyPI, by the start of its name; mmdc
@@ -553,17 +563,26 @@ author to see; a URL and the standard input are not looked at.
 Hide brackets with C<--cm 'link_mark=sub{""}'> (used by the
 C<nomark> theme).
 
-=head2 Messages
+=head2 Notes
 
     LABEL          LIGHT / DARK
     message        R
+    source_note    L10     L15
 
-A message from a command that the module runs, which is not a part of
-the text, is put below the part it is about in a shadow box of
-L<ansicolumn(1)|App::ansicolumn>, as wide as the fold width (or the
-terminal), with the name of the command on its top, in the
-C<message> color; a long line is folded in the box, and the box is
-kept in one pane, as an image is (C<intact=image>).  Only a command
+A note is what the module tells about a part of the text, which is not
+a part of the text itself.  It is put in a box of
+L<ansicolumn(1)|App::ansicolumn>, of the border style of C<note.KIND>,
+with where it comes from on its top; a long line is folded in the box,
+and the box is kept in one pane, as an image is (C<intact=image>).
+
+=over 4
+
+=item error
+
+A message from a command that the module runs, below the part it is
+about, in a shadow box as wide as the fold width (or the terminal),
+with the name of the command on its top, in the C<message> color.
+Only a command
 that fails with something written to the standard error has one; a
 command that is not installed has none, but one given by
 C<mermaid_command> has C<not found>.  The message of B<mmdr>,
@@ -577,6 +596,38 @@ fence, in place of the diagram:
     ┌─ mmdr ──────────────────────────────────────────────┐
     │ error: unknown or missing Mermaid diagram header    ▐▌
     └▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▄▟▌
+
+=item source
+
+What only the code of a diagram says, when the code is not shown
+(C<diagram_source=0>): the caption in the attributes of pandoc
+(C<{.mermaid caption="..."}>), and the title and the description for
+accessibility of Mermaid (C<accTitle>, C<accDescr>), which are not
+drawn in the image.  The note is put where the code was, with the
+type of the diagram on its top, in a box as wide as the fold width
+(or the terminal), as that of an error, in the C<source_note> color,
+and the diagram below it.  A diagram that says nothing of this has
+the type alone, on the top of an empty box, so that it is seen where
+the code was (with the style C<none>, nothing).  The note stays where
+the code was, so that it would tell where a diagram moved to another
+page came from.  Kept in one pane (C<intact=image>), the note and the
+image are kept each by itself, so that the image may go to the next
+pane while the note stays.
+
+    ```mermaid
+    flowchart LR
+      accTitle: The flow
+      A --> B
+    ```
+
+is shown as
+
+    ┌─ mermaid ───────────────────────────────────────────┐
+    │ The flow                                            │
+    └─────────────────────────────────────────────────────┘
+              (the diagram)
+
+=back
 
 =head2 Line Breaks in Tables
 
@@ -674,7 +725,7 @@ my @color_labels = qw(
     code_mark code_tick code_info code_block code_inline
     code_config code_template code_data
     meta_mark meta_block
-    comment link image image_link image_missing message
+    comment link image image_link image_missing message source_note
     h1 h2 h3 h4 h5 h6
     bold italic strike emphasis_mark
     bold_mark italic_mark strike_mark link_mark br_mark definition_mark
@@ -706,6 +757,7 @@ my $config = Getopt::EX::Config->new(
     table_linebreak => 'all',    # line break (kinsoku) mode in wrapped cells
     intact          => '',       # parts kept intact by ansicolumn --intact (table, image)
     keep            => { table => 'head', "heading-with" => 0 },  # what is kept in one pane, per type of block
+    note            => { error => "shadow-box", source => "box" },  # border style of the notes, per kind
     image_types     => '',       # types of images shown, colon separated (png:jpeg:gif)
     image_rows      => 0,        # rows that an image may take (0: those of the terminal but four)
     image_term      => '',       # size of the terminal, COLSxROWS:WxH (default: of /dev/tty)
@@ -717,6 +769,7 @@ my $config = Getopt::EX::Config->new(
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
     mermaid_background => '',    # background of the diagrams, a color of CSS (default: #0d1117 in the dark mode, or white)
     mermaid_scale   => 0,        # scale of the diagrams (default: 1.5)
+    diagram_source  => 1,        # 0: the code of a diagram drawn is not shown
     rule            => 1,        # box-drawing characters for tables
     table_style     => 'lattice', # lattice (or pipe): column separators; 3line, simple: spaces and rules only
     table_gap       => 1,        # columns from a cell to the mark place of the next column
@@ -755,6 +808,7 @@ my %default_colors = (
     image_link      => 'I',
     image_missing   => 'RI',
     message         => 'R',
+    source_note     => q(L10),
     h1              => 'L25D/${base};E',
     h2              => 'L25D/${base}+y20;E',
     h3              => 'L25DN/${base}+y20',
@@ -788,6 +842,7 @@ my %dark_overrides = (
     h6              => '${base}D',
     emphasis_mark   => 'L10',
     definition_mark => 'L10',
+    source_note     => q(L15),
     blockquote      => 'L10',
 );
 
@@ -822,7 +877,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=i",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1194,14 +1249,49 @@ sub box_lines {
     map { $pad . ($opt{color} ? md_color($opt{color}, $_) : $_) } split /\n/, $box;
 }
 
-# The lines of a message from a command which mdee runs, not a part of
-# the text: in a shadow box as wide as the width (the fold width, or
-# that of the terminal), with the name of the command on its top, in
-# the color of message
-sub message_lines {
-    my($width, $name, @lines) = @_;
-    box_lines(\@lines, border => 'shadow-box', label => " $name ",
-              color => 'message', width => $width, fill => 1);
+# Notes: the meta information of a block, which is not a part of the
+# text, in a box of the style of note.KIND, with where it comes from on
+# its top, as wide as the width (the fold width, or that of the
+# terminal).  The kinds, with their color labels:
+#   error   what a command said when it could not draw a block, with
+#           the name of the command on the top
+#   source  what the source of a block drawn says only there, in place
+#           of the source that is not shown (diagram_source=0), with
+#           the type of the block on the top
+our %NOTE_COLOR = (
+    error  => 'message',
+    source => 'source_note',
+);
+
+sub note_lines {
+    my($kind, $width, $label, @lines) = @_;
+    my $color = $NOTE_COLOR{$kind} or die "note: unknown kind: $kind\n";
+    return if not @lines and not length $label;
+    # with nothing to say, the label alone, on the top and the bottom
+    # of a box with no lines between them (drawn with a line, which is
+    # left out: ansicolumn leaves out a blank one)
+    my @box = box_lines(@lines ? \@lines : ['x'],
+        border => $config->{note}{$kind},
+        label  => length $label ? " $label " : '',
+        color  => $color, width => $width, fill => 1);
+    return @box if @lines;
+    @box > 2 ? @box[0, -1] : ();
+}
+
+# What the source of a diagram says only there, for the note in place
+# of it: the caption in the attributes of pandoc ({.mermaid
+# caption="..."}), and what the module of the type of the diagram finds
+# in the code (accTitle and accDescr of Mermaid), without repeats
+sub source_lines {
+    my($info, $code) = @_;
+    my @lines;
+    if ($info =~ /^\h*\{(?<attr>[^}]*)\}\h*$/) {
+        push @lines, $+{v} // $+{w}
+            if $+{attr} =~ /(?<![\w-])caption\h*=\h*(?:"(?<v>[^"]*)"|'(?<w>[^']*)')/;
+    }
+    push @lines, App::Greple::md::Mermaid::caption($code);
+    my %seen;
+    grep { /\S/ and not $seen{$_}++ } @lines;
 }
 
 # The lines joined by refill() below the rows of an image go down by
@@ -1313,36 +1403,54 @@ my %colorize = (
                 @rows = $img->rows($file, width => $width, rows => $config->{image_rows})
                     if $img and $file;
                 @rows = align_rows($img, $width, @rows);
-                @message = message_lines($width, @$error) if $error and not @rows;
+                @message = note_lines(error => $width, @$error) if $error and not @rows;
             }
             # the line of the closing fence, in the text before protect(),
             # for the lines joined by refill() below it
             my $at = (@rows || @message) && @App::Greple::md::refill_lines
                 ? restore(substr($_, 0, $end)) =~ tr/\n// + 1 : 0;
-            my @label = $config->{highlight} ? code_labels($lang, $body) : ();
-            $body = shift(@highlight) // $body;
-            my $result = md_color('code_mark', "$oi$fence");
-            $result .= md_color('code_info', $lang) if length($lang);
-            $result .= "\n";
-            if (length($body)) {
-                $result .= join '', map {
-                    my $label = shift @label;
-                    !defined $label ? md_color('code_block', $_)
-                        : $label eq '' ? $_
-                        : fallback_color("code_$label", 'code_block', $_);
-                } split /(?<=\n)/, $body;
+            my $keep = intact("image");
+            my $sep = $keep ? "\x1D" : "\n";
+            # the highlighted code of each block, in order, used or not
+            my $highlighted = shift @highlight;
+            my $result;
+            if (@rows and not $config->{diagram_source}) {
+                # with diagram_source=0, the block of a diagram drawn is
+                # replaced by the note of what only its source says, and
+                # nothing else changes; the code of a diagram that
+                # cannot be drawn is shown all the same.  Kept in one
+                # pane, the lines of the note are one, joined by GS.
+                my @note = note_lines(source => $width, "mermaid",
+                                      source_lines($lang, $body));
+                my $lines = ($body =~ tr/\n//) + 2;    # fences and code
+                push @added, [ $at, (@note ? $keep ? 1 : @note : 0) - $lines ];
+                $result = join $sep, @note;
+            } else {
+                my @label = $config->{highlight} ? code_labels($lang, $body) : ();
+                $body = $highlighted // $body;
+                $result = md_color('code_mark', "$oi$fence");
+                $result .= md_color('code_info', $lang) if length($lang);
+                $result .= "\n";
+                if (length($body)) {
+                    $result .= join '', map {
+                        my $label = shift @label;
+                        !defined $label ? md_color('code_block', $_)
+                            : $label eq '' ? $_
+                            : fallback_color("code_$label", 'code_block', $_);
+                    } split /(?<=\n)/, $body;
+                }
+                $result .= md_color('code_mark', "$ci$close") . $trail;
             }
-            $result .= md_color('code_mark', "$ci$close") . $trail;
             # the rows, or the lines of the message in place of them
             if (my @below = @rows ? @rows : @message) {
                 # Kept in one pane, the lines are one, joined by GS.
-                # They start on the next line, so that the closing
-                # fence stays a line of its own, which ends the code
-                # block for the --exclude of --fold-by.
-                my $keep = intact("image");
+                # They start on the next line, below the block or the
+                # note, so that a closing fence stays a line of its own,
+                # which ends the code block for the --exclude of
+                # --fold-by.
                 push @added, [ $at, $keep ? 1 : scalar @below ];
-                my $sep = $keep ? "\x1D" : "\n";
-                protect($result) . "\n" . protect(join $sep, @below);
+                join "\n", map { protect($_) } grep { length }
+                    $result, join $sep, @below;
             } else {
                 protect($result)
             }

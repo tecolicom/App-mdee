@@ -11,7 +11,7 @@ requires 'App::ansifold', '1.38';
 requires 'App::ansicolumn', '1.74';
 requires 'Term::ANSIColor::Concise', '3.03';
 
-requires 'App::nup', '1.26';
+requires 'App::nup', '2.00';
 requires 'Text::ANSI::Highlight', '0.04';
 requires 'Text::ANSI::Image', '0.06';
 requires 'Getopt::Long::Bash', '2.0.0';

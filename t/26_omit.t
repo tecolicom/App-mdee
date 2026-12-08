@@ -45,6 +45,11 @@ like(show($text, 'omit=front_matter'), qr/\A<!-- top -->\n/,
      'omit=front_matter: comments stay');
 is(show($text, 'mode=light'), $text, 'nothing left out by default');
 
+is(show("aaa\r\n\r\n<!-- c -->\r\n\r\nbbb\r\n", 'omit=comment'), "aaa\r\n\r\nbbb\r\n",
+   'omit=comment: CRLF');
+is(show("\n<!-- c -->\n\nbbb\n", 'omit=comment'), "\nbbb\n",
+   'omit=comment: after an empty line at the top');
+
 # the lines joined by refill below a comment left out are folded
 SKIP: {
     require App::Greple::md::Blocks;

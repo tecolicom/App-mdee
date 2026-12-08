@@ -1362,7 +1362,7 @@ my %colorize = (
         # the images of the Mermaid diagrams (image_types has mermaid),
         # all drawn at once
         my(@diagram, @error, $img, @added, $diagram);
-        if (grep { $_ eq 'mermaid' } split /:/, $config->{image_types} // '') {
+        if (listed(image_types => 'mermaid')) {
             # A block of mermaid, by the info string "mermaid", or by
             # the class .mermaid in the attributes of pandoc
             # ({.mermaid caption="..." #fig:x}, as pandoc-plot takes
@@ -1424,8 +1424,6 @@ my %colorize = (
             # for the lines joined by refill() below it
             my $at = (@rows || @message) && @App::Greple::md::refill_lines
                 ? restore(substr($_, 0, $end)) =~ tr/\n// + 1 : 0;
-            my $keep = intact("image");
-            my $sep = $keep ? "\x1D" : "\n";
             # the highlighted code of each block, in order, used or not
             my $highlighted = shift @highlight;
             my $result;
@@ -1433,13 +1431,12 @@ my %colorize = (
                 # with diagram_source=0, the block of a diagram drawn is
                 # replaced by the note of what only its source says, and
                 # nothing else changes; the code of a diagram that
-                # cannot be drawn is shown all the same.  Kept in one
-                # pane, the lines of the note are one, joined by GS.
-                my @note = note_lines(source => $width, "mermaid",
-                                      source_lines($lang, $body));
-                my $lines = ($body =~ tr/\n//) + 2;    # fences and code
-                push @added, [ $at, (@note ? $keep ? 1 : @note : 0) - $lines ];
-                $result = join $sep, @note;
+                # cannot be drawn is shown all the same.
+                my($note, $lines) = image_lines(
+                    note_lines(source => $width, "mermaid", source_lines($lang, $body)));
+                # in place of the fences and the code
+                push @added, [ $at, $lines - ($body =~ tr/\n//) - 2 ];
+                $result = $note;
             } else {
                 my @label = $config->{highlight} ? code_labels($lang, $body) : ();
                 $body = $highlighted // $body;
@@ -1458,14 +1455,13 @@ my %colorize = (
             }
             # the rows, or the lines of the message in place of them
             if (my @below = @rows ? @rows : @message) {
-                # Kept in one pane, the lines are one, joined by GS.
                 # They start on the next line, below the block or the
                 # note, so that a closing fence stays a line of its own,
                 # which ends the code block for the --exclude of
                 # --fold-by.
-                push @added, [ $at, $keep ? 1 : scalar @below ];
-                join "\n", map { protect($_) } grep { length }
-                    $result, join $sep, @below;
+                my($below, $lines) = image_lines(@below);
+                push @added, [ $at, $lines ];
+                join "\n", map { protect($_) } grep { length } $result, $below;
             } else {
                 protect($result)
             }
@@ -1532,22 +1528,20 @@ my %colorize = (
                 (grep { defined } @size) ? (size => \@size) : (),
             ) : ();
             @rows = align_rows($img, $width, @rows);
-            if (@rows and not $config->{image_source}) {
-                # with image_source=0, the rows in place of the line
-                my $keep = intact("image");
-                push @added, [ $at, ($keep ? 1 : scalar @rows) - 1 ];
-                protect(join $keep ? "\x1D" : "\n", @rows) . "\n";
-            } elsif (@rows) {
+            if (@rows) {
                 # the line of a shown image is markup only, the Markdown
                 # or the HTML tags: it is put as it is in code_info, as the
-                # info string of a code fence is
-                my($indent, $tags) = $line =~ /^(\h*)(.*?)\h*$/;
-                $line = $indent . protect(md_color('code_info', $tags));
-                my $keep = intact("image");
-                # kept in one pane, the line of the image goes with its rows
-                push @added, [ $at, $keep ? 0 : scalar @rows ];
-                my $sep = $keep ? "\x1D" : "\n";
-                $line . $sep . protect(join $sep, @rows) . "\n";
+                # info string of a code fence is, or, with image_source=0,
+                # left out, the rows in its place; kept in one pane, the
+                # line goes with the rows
+                my @line;
+                if ($config->{image_source}) {
+                    my($indent, $tags) = $line =~ /^(\h*)(.*?)\h*$/;
+                    @line = $indent . protect(md_color('code_info', $tags));
+                }
+                my($text, $lines) = image_lines(@line, map { protect($_) } @rows);
+                push @added, [ $at, $lines - 1 ];
+                "$text\n";
             } else {
                 "$line\n";
             }
@@ -1718,16 +1712,24 @@ my $INTACT_SEP = "\x1F";
 # of a row of a table
 my $GROUP_SEP = "\x1D";
 
-# Whether the part ("table") is kept intact
-sub intact {
-    my $part = shift;
-    grep { $_ eq $part } split /:/, $config->{intact} // '';
+# Whether the colon separated list of the config KEY has the NAME
+sub listed {
+    my($key, $name) = @_;
+    grep { $_ eq $name } split /:/, $config->{$key} // '';
 }
 
+# Whether the part ("table") is kept intact
+sub intact { listed(intact => @_) }
+
 # Whether the part ("comment") is left out of the text (omit)
-sub omit {
-    my $part = shift;
-    grep { $_ eq $part } split /:/, $config->{omit} // '';
+sub omit { listed(omit => @_) }
+
+# The lines of an image or of a note, joined by newlines, or by GS into
+# one line that is kept in one pane (intact=image), and the number of
+# lines they take
+sub image_lines {
+    @_ or return ('', 0);
+    intact('image') ? (join($GROUP_SEP, @_), 1) : (join("\n", @_), scalar @_);
 }
 
 # Leave out the comments which are lines of their own, and the empty
@@ -1736,11 +1738,14 @@ sub omit {
 # go up
 sub omit_comments {
     my @removed;
-    s{^<!--(?![->])(?s:(?!-->).)*?-->\h*(?:\n|\z)(?<next>\n)?}{
+    s{^<!--(?![->])(?s:(?!-->).)*?-->\h*(?:\r?\n|\z)(?<next>\r?\n)?}{
         my($start, $end) = ($-[0], $+[0]);
-        my $blank = $start == 0 || substr($_, $start - 2, 2) eq "\n\n";
-        my $keep = defined $+{next} && !$blank ? "\n" : '';
-        my $gone = restore(substr($_, $start, $end - $start)) =~ tr/\n// - length $keep;
+        # at the top, or after an empty line (the text before it may
+        # start with one)
+        my $before = $start < 3 ? substr($_, 0, $start) : substr($_, $start - 3, 3);
+        my $blank = $start == 0 || $before =~ /(?:\A|\n)\r?\n\z/;
+        my $keep = defined $+{next} && !$blank ? $+{next} : '';
+        my $gone = restore(substr($_, $start, $end - $start)) =~ tr/\n// - ($keep =~ tr/\n//);
         my $last = restore(substr($_, 0, $end)) =~ tr/\n//;
         push @removed, [ $last, -$gone ] if @App::Greple::md::refill_lines;
         $keep;

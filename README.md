@@ -1575,6 +1575,15 @@ through `nup`), the following environment variables affect behavior.
 If you already have these variables set in your environment, **mdee**
 does not override them.
 
+## Settings of nup
+
+**mdee** gives `nup` the options it needs, and the settings of the
+user made for `nup` on the command line are not used: **mdee** clears
+`NUP_OPTS`, and puts `nup` in `GETOPTEX_NO_USER_SETTINGS` so that
+the startup file of `nup` (`~/.config/nup/nuprc`, `nup` 2.0 and
+later) is not read.  Names already in the variable are kept.  The
+layout is set by the options of **mdee** and its `config.sh`.
+
 # SEE ALSO
 
 - [Implementation of em·dee](https://github.com/tecolicom/App-mdee/blob/main/IMPLEMENTATION.md)

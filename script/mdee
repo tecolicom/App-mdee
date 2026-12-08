@@ -734,6 +734,20 @@ run_pager()  { invoke ${PAGER:-less}; }
 export LESS="${LESS:--R}"
 export LESSANSIENDCHARS="${LESSANSIENDCHARS:-mK}"
 
+# nup is given what it needs, and the settings of the user for nup are
+# not to change it: NUP_OPTS is cleared, and nup is put in
+# GETOPTEX_NO_USER_SETTINGS so that its startup file is not read
+# (nup 2.0 and later).  Names already there are kept, and 1 or * (all
+# programs) is left as it is.
+unset NUP_OPTS
+_no_settings=${GETOPTEX_NO_USER_SETTINGS:-}
+case $_no_settings in
+    1|'*') ;;
+    *) [[ " ${_no_settings//,/ } " == *" nup "* ]] \
+           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }nup" ;;
+esac
+unset _no_settings
+
 # The fold width leaves room for the run-in width, so give nup the
 # same run-in and run-out rather than those in ~/.ansicolumnrc, and
 # the boundary, so that paragraphs fold like the lists (App::nup >= 1.10)
@@ -2546,6 +2560,15 @@ sequence is used for background color rendering.
 
 If you already have these variables set in your environment, B<mdee>
 does not override them.
+
+=head2 Settings of nup
+
+B<mdee> gives C<nup> the options it needs, and the settings of the
+user made for C<nup> on the command line are not used: B<mdee> clears
+C<NUP_OPTS>, and puts C<nup> in C<GETOPTEX_NO_USER_SETTINGS> so that
+the startup file of C<nup> (F<~/.config/nup/nuprc>, C<nup> 2.0 and
+later) is not read.  Names already in the variable are kept.  The
+layout is set by the options of B<mdee> and its F<config.sh>.
 
 =head1 SEE ALSO
 

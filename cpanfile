@@ -16,7 +16,7 @@ requires 'Text::ANSI::Highlight', '0.04';
 requires 'Text::ANSI::Image', '0.06';
 requires 'Getopt::Long::Bash', '2.0.0';
 
-requires 'App::Greple', '10.05';
+requires 'App::Greple', '10.06';
 requires 'App::Greple::tee', '1.05';
 requires 'Getopt::EX', '3.05';
 requires 'Getopt::EX::Config', '1.0202';

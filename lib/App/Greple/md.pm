@@ -386,7 +386,15 @@ parser (L<App::Greple::md::Blocks>): the L<CommonMark> module, an
 interface to libcmark, when it is installed, otherwise
 L<Markdown::Perl>, which is pure Perl and always installed with this
 module, or L<pandoc|https://pandoc.org> (2.11.3 or later) run with the
-C<sourcepos> extension; C<refill_parser> chooses one.  The module
+C<sourcepos> extension; C<refill_parser> chooses one.  The fences of
+a fenced container (C<::: note> of pandoc, C<:::note info> of Qiita,
+C<:::message alert> of Zenn), which CommonMark does not have and the
+parsers take as lines of a paragraph, are found by the module itself
+as a fenced code block is (the closing fence of colons only, at least
+as long as the opening one) and stay on lines of their own.  A
+container inside another is not looked for: the fences of the inner
+one are joined with the text of the outer one (see
+L<App::Greple::md::Blocks/LIMITATIONS>).  The module
 joins the lines of the original text and changes nothing else.  Hard
 line breaks are kept, and so is the break before a list marker, a
 horizontal rule, a table row or a definition (C<: >).  When folding

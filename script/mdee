@@ -1222,7 +1222,11 @@ Markdown.
 =item B<--[no-]refill>
 
 Join the lines of each paragraph into one line.  Default is disabled;
-C<default[refill]=1> in the configuration file enables it.
+C<default[refill]=1> in the configuration file enables it.  The
+fences of a fenced container (C<::: note> of pandoc, C<:::note info>
+of Qiita, C<:::message alert> of Zenn) stay on lines of their own; a
+container inside another is not looked for, and the fences of the
+inner one are joined with the text of the outer one.
 
 =item B<-r>
 

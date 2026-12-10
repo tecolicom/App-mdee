@@ -409,7 +409,12 @@ Front matter (see L</Front Matter>) is left as it is.
 
 Front matter at the top of the file is shown as a code block: the
 body in C<meta_block> and the delimiter lines in C<meta_mark>, with
-no other markup, and it is not folded or joined.
+no other markup, and it is not folded or joined.  With C<highlight>,
+the body is in the colors of YAML or TOML on the background of
+C<code_block>, as the code of a fenced code block is (see
+L</Syntax Highlight of Code>), since the colors of a highlighter are
+hard to read on that of C<meta_block>; the delimiter lines stay in
+C<meta_mark>.
 TOML front matter is between C<+++> lines, and YAML front matter goes
 from a C<---> line to a C<---> or C<...> line, as pandoc takes it (the
 opening line is not followed by a blank line).
@@ -429,8 +434,10 @@ and C<highlight=sourcehighlight> (C<gnu>) or C<highlight=skylighting>
 (C<sky>) is the one of the name.  All the blocks of a file are given
 to the highlighter at once, and each is colored by itself.
 
-C<highlight=1> is C<pandoc> in its own style in the light mode, and in
-the style C<breezedark> in the dark mode.  A style of the highlighter
+C<highlight=1> is C<pandoc> in the style C<haddock> in the light mode,
+and in the style C<breezedark> in the dark mode.  The default style of
+pandoc, C<pygments>, has yellow, which is hard to read on a light
+background; C<highlight=pandoc> uses it.  A style of the highlighter
 can be named after a colon (C<highlight=pandoc:haddock>), and a
 highlighter which is named is as it is named in both modes.  The
 background colors of a style are not used: the background is that of
@@ -1348,9 +1355,25 @@ my %colorize = (
         my $mark = defined_color('meta_mark')
             ? sub { md_color('meta_mark', $_[0]) }
             : sub { $block->(md_color('code_mark', $_[0])) };
+        # The body in the colors of its language, YAML between --- lines
+        # and TOML between +++ lines (highlight), on the background of
+        # code_block, as the code of a fenced code block is: the colors
+        # of a highlighter are hard to read on that of meta_block, which
+        # is for plain text.  The delimiter lines stay as they are.
+        my $body_color = $block;
+        if ($config->{highlight} and @body) {
+            my $body = join '', @body;
+            my($colored) = highlight_code([ $open =~ /^\+/ ? 'toml' : 'yaml', $body ]);
+            # only when it is colored: a highlighter may give it back as it is
+            if (defined $colored and $colored ne $body
+                and ($colored =~ tr/\n//) == ($body =~ tr/\n//)) {
+                @body = split /(?<=\n)/, $colored;
+                $body_color = sub { md_color('code_block', $_[0]) };
+            }
+        }
         substr($_, 0, length $front) = protect(join '',
             $mark->($open), "\n",
-            (map { $block->($_) } @body),
+            (map { $body_color->($_) } @body),
             $mark->($close));
     }),
 
@@ -2250,18 +2273,22 @@ sub code_labels {
     map { my @line = split /(?<=\n)/, $_->[1]; ($_->[2] // '') x @line } @part;
 }
 
-# the highlighter in the dark mode, when none is named
-our $DARK_HIGHLIGHT = 'pandoc:breezedark';
+# the highlighter when none is named: pandoc, in a style for each mode.
+# The default style of pandoc, pygments, has yellow, which is hard to
+# read on a light background (the values of YAML without quotes), and
+# haddock has none.
+our $LIGHT_HIGHLIGHT = 'pandoc:haddock';
+our $DARK_HIGHLIGHT  = 'pandoc:breezedark';
 
 sub highlight_code {
     my @code = @_;
     my @none = (undef) x @code;
     @code or return @none;
     my $name = $config->{highlight};
-    # the default is pandoc, in a style for a dark screen in the dark
-    # mode
+    # the default is pandoc, in haddock in the light mode and in a style
+    # for a dark screen in the dark mode
     my @with = $name ne '1' ? $name
-        : ($config->{mode} // '') eq 'dark' ? $DARK_HIGHLIGHT : ();
+        : ($config->{mode} // '') eq 'dark' ? $DARK_HIGHLIGHT : $LIGHT_HIGHLIGHT;
     my $hl = eval {
         require Text::ANSI::Highlight;
         # the background is that of the code block: a style for a

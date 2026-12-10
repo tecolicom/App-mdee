@@ -59,7 +59,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 # VERSION
 
-Version 1.37
+Version 1.38
 
 # DESCRIPTION
 

@@ -1304,7 +1304,8 @@ User configuration is loaded from:
 
     ${XDG_CONFIG_HOME:-~/.config}/mdee/config.sh
 
-This is a shell script that can set defaults and override colors:
+This is a shell script that can set defaults and override colors
+(options of your own are written in another file, ["STARTUP FILE"](#startup-file)):
 
     # ~/.config/mdee/config.sh
     default[mode]=dark               # set default mode
@@ -1372,6 +1373,32 @@ To change the text before it is formatted, give a function to the
 
     pass_md+=(--begin 'sub{ s/\(C\)/\x{A9}/g }')
 
+# STARTUP FILE
+
+Options of your own, to give a name to options used together, are
+written in the startup file of [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX), which **mdee** reads with
+the [getoptex](https://metacpan.org/pod/getoptex) command:
+
+    ~/.config/mdee/mdeerc
+
+When it does not exist, `~/.config/mdeerc` or `~/.mdeerc` is read
+instead, the first one found.  `~/.config` is `$XDG_CONFIG_HOME`
+when it is set and not empty.  For example, to print a document in
+portrait with two pages on a sheet by `mdee --print file.pdf file.md`:
+
+    option --print -T a4p -C1,2 -o $<shift>
+
+`$<shift>` takes the argument after the option.  The options defined
+there are expanded up to the first `--`.  `option default` gives
+options put before the command line, which wins over them, but the
+defaults are better written in `config.sh` (["CONFIGURATION"](#configuration)).
+
+The file is read by `getoptex` in its own process: the section after
+`__PERL5__` runs there, and functions defined in it are not used by
+**mdee**.  Nothing is read without `getoptex`, or when
+`GETOPTEX_NO_USER_SETTINGS` names `mdee`.  See ["RC FILE" in getoptex](https://metacpan.org/pod/getoptex#RC-FILE)
+for how to write the file.
+
 # EXAMPLES
 
     mdee README.md              # view markdown file
@@ -1426,6 +1453,7 @@ This command requires the following:
 - [App::ansiecho](https://metacpan.org/pod/App%3A%3Aansiecho) - ANSI color output
 - [Getopt::Long::Bash](https://metacpan.org/pod/Getopt%3A%3ALong%3A%3ABash) - bash option parsing
 - [Getopt::EX::termcolor](https://metacpan.org/pod/Getopt%3A%3AEX%3A%3Atermcolor) - terminal background detection
+- [Getopt::EX](https://metacpan.org/pod/Getopt%3A%3AEX) - the startup file, by its [getoptex](https://metacpan.org/pod/getoptex) command
 
 The code in fenced code blocks is colored by
 [Text::ANSI::Highlight](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AHighlight), with `pandoc` 3.4 or later
@@ -1603,6 +1631,10 @@ layout is set by the options of **mdee** and its `config.sh`.
 - [nup](https://metacpan.org/pod/nup)
 
     Multi-column paged output formatter.
+
+- [getoptex](https://metacpan.org/pod/getoptex)
+
+    Reads the startup file (["STARTUP FILE"](#startup-file)).
 
 - [ansi2pdf](https://github.com/tecolicom/App-ansi2pdf)
 

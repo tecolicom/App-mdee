@@ -56,6 +56,7 @@ mdee is a previewer for the author, not a renderer for the readers: other render
 - `t/23_mermaid_mermaidx.t` - `mermaid_command` named `mermaidx` with a stub: a run for each diagram with `-q -t -b --scale`, no option of mmdc or mmdr, the message of a failure without the Python traceback
 - `t/24_definition.t` - the colon of a definition in `definition_mark` (`L20` / `L10`, as `code_mark`; its own default, not a fallback to `emphasis_mark`, which the default theme `nomark` hides), each definition of a term and one after a paragraph of the one before, a definition by `~` indented by two spaces (folded after the mark, and kept on its own line by refill), not the caption of a pipe or simple table, not in a code block or inside a line; a long definition folded with the continuation lines indented after the colored colon; `--show definition_mark=0`, `--cm definition_mark`
 - `t/26_omit.t` - `omit=comment:front_matter`: the HTML comments that are lines of their own left out (not one with text after it on its line, nor one in a code block), with the empty line after one that is after an empty line (also at the top, and in a CRLF file), and the front matter with the empty lines after it; each alone; `--refill` below the comments left out; an unknown part is an error
+- `t/28_rcfile.t` - the startup file (`~/.config/mdee/mdeerc`, `~/.mdeerc`) by `getoptex` in a tempdir HOME, seen in the `--pane` of nup by the dry-run: `option default`, an option of its own before and after the file, the command line over `option default`, `GETOPTEX_NO_USER_SETTINGS=mdee`; skipped without `getoptex`. t/01 sets `GETOPTEX_NO_USER_SETTINGS=mdee` and t/27 a tempdir HOME, not to read the file of the user
 - `t/10_blocks.t` - `App::Greple::md::Blocks`: both parsers report the same paragraph lines (skipped without one); fenced containers (`cut_at_fences`: `::: note`, `:::note info`, `:::message alert`, found by the module, not by the parsers, which take the fences as lines of a paragraph; `fence_lines` finds them as md.pm finds a fenced code block: an opening fence indented by up to three spaces with something after the colons, the first closing fence below of colons only and at least as long; code blocks are blanked first; a container inside another is not looked for, nor the markers of a quote; an opening fence never closed is text, and one without its own closing fence takes the next one; these are in LIMITATIONS of Blocks.pm), CRLF, not in a code block
 - `t/Util.pm` - Test helper for greple-based tests
 - `t/runner/` - Submodule (p5-script-runner) for finding greple path
@@ -146,6 +147,8 @@ md_config+=(hashed.h3=1 hashed.h4=1 hashed.h5=1 hashed.h6=1)
 ### User Configuration
 
 Config file: `${XDG_CONFIG_HOME:-~/.config}/mdee/config.sh`
+
+Startup file: `~/.config/mdee/mdeerc` (or `~/.config/mdeerc`, `~/.mdeerc`), the rc file of Getopt::EX, expanded by `getoptex expand mdee -- "$@"` before `getoptlong.sh` parses the options (nothing without `getoptex`). It is for options of the user's own; defaults belong to config.sh. It is expanded before `GETOPTEX_NO_USER_SETTINGS` gets `nup`, so the file of mdee is read and that of nup is not.
 
 The config file is sourced at global scope (not inside a function), so `declare -A` creates global variables. This allows custom themes to be defined in config.sh.
 

@@ -32,10 +32,12 @@ BEGIN {
 my $mdee = File::Spec->rel2abs('script/mdee');
 my $test_md = File::Spec->rel2abs('t/test.md');
 
-# Isolate tests from user's ~/.config/mdee/config.sh
+# Isolate tests from user's ~/.config/mdee/config.sh, and from the
+# startup file of the user (~/.mdeerc as well)
 use File::Temp qw(tempdir);
 my $empty_config = tempdir(CLEANUP => 1);
 $ENV{XDG_CONFIG_HOME} = $empty_config;
+$ENV{GETOPTEX_NO_USER_SETTINGS} = 'mdee';
 # Do not ask the terminal for its background color: the reply of a
 # busy terminal can come after termcolor gave up and shows up as input.
 $ENV{TERM_LUMINANCE} = 100;

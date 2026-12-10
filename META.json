@@ -54,7 +54,7 @@
             "App::nup" : "1.26",
             "Command::Run" : "1.06",
             "File::Share" : "0",
-            "Getopt::EX" : "3.05",
+            "Getopt::EX" : "4.00",
             "Getopt::EX::Config" : "1.0202",
             "Getopt::EX::termcolor" : "1.10",
             "Getopt::Long::Bash" : "v2.0.0",

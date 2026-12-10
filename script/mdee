@@ -337,6 +337,16 @@ show() {
 # Parse options
 ##############################################################################
 
+# The startup file of Getopt::EX (~/.config/mdee/mdeerc), read by the
+# getoptex command: its default options go before the command line,
+# and the options defined there are expanded, up to the first --.
+# Nothing is done without the getoptex command.
+if command -v getoptex >/dev/null 2>&1; then
+    _rc_args=$(getoptex expand mdee -- "$@") || exit
+    eval "set -- $_rc_args"
+    unset _rc_args
+fi
+
 . getoptlong.sh OPTS "$@"
 
 ##############################################################################
@@ -2255,7 +2265,8 @@ User configuration is loaded from:
 
     ${XDG_CONFIG_HOME:-~/.config}/mdee/config.sh
 
-This is a shell script that can set defaults and override colors:
+This is a shell script that can set defaults and override colors
+(options of your own are written in another file, L</STARTUP FILE>):
 
     # ~/.config/mdee/config.sh
     default[mode]=dark               # set default mode
@@ -2337,6 +2348,32 @@ C<--begin> option of the md module:
 
     pass_md+=(--begin 'sub{ s/\(C\)/\x{A9}/g }')
 
+=head1 STARTUP FILE
+
+Options of your own, to give a name to options used together, are
+written in the startup file of L<Getopt::EX>, which B<mdee> reads with
+the L<getoptex> command:
+
+    ~/.config/mdee/mdeerc
+
+When it does not exist, F<~/.config/mdeerc> or F<~/.mdeerc> is read
+instead, the first one found.  F<~/.config> is C<$XDG_CONFIG_HOME>
+when it is set and not empty.  For example, to print a document in
+portrait with two pages on a sheet by C<mdee --print file.pdf file.md>:
+
+    option --print -T a4p -C1,2 -o $<shift>
+
+C<< $<shift> >> takes the argument after the option.  The options defined
+there are expanded up to the first C<-->.  C<option default> gives
+options put before the command line, which wins over them, but the
+defaults are better written in F<config.sh> (L</CONFIGURATION>).
+
+The file is read by C<getoptex> in its own process: the section after
+C<__PERL5__> runs there, and functions defined in it are not used by
+B<mdee>.  Nothing is read without C<getoptex>, or when
+C<GETOPTEX_NO_USER_SETTINGS> names C<mdee>.  See L<getoptex/RC FILE>
+for how to write the file.
+
 =head1 EXAMPLES
 
     mdee README.md              # view markdown file
@@ -2400,6 +2437,8 @@ This command requires the following:
 =item * L<Getopt::Long::Bash> - bash option parsing
 
 =item * L<Getopt::EX::termcolor> - terminal background detection
+
+=item * L<Getopt::EX> - the startup file, by its L<getoptex> command
 
 =back
 
@@ -2591,6 +2630,10 @@ General-purpose extensible grep tool used for pattern matching.
 =item L<nup>
 
 Multi-column paged output formatter.
+
+=item L<getoptex>
+
+Reads the startup file (L</STARTUP FILE>).
 
 =item L<ansi2pdf|https://github.com/tecolicom/App-ansi2pdf>
 

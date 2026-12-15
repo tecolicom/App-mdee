@@ -2135,8 +2135,11 @@ sub format_table {
             # 3line and simple).  With table_gap of 2 or more, the
             # spaces at the right end go when the table does not fit
             # the width with them (ansicolumn 1.70).
+            # A no-break space is not trimmed: widen puts one after a
+            # character that the terminal draws over two columns, and at
+            # the end of a cell it keeps that character off the separator.
             my $pad = ' ' x (($config->{table_gap} || 1) - 1);
-            @sep_opt = ('-rs', '\s*(?<!\\\\)\|\s*', "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
+            @sep_opt = ('-rs', '[^\S\x{a0}]*(?<!\\\\)\|[^\S\x{a0}]*', "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
         } else {
             $_++ for @$right, @$center;
             @sep_opt = ('-rs', '(?<!\\\\)\|');

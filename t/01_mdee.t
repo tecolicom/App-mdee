@@ -816,9 +816,10 @@ subtest q(image option) => sub {
     $out = do { open my $fh, '<', $file or die; local $/; <$fh> };
     unlike($out, qr/image_types=/, q(images are not shown to a file));
 
-    # In Ghostty and kitty, which keep the images for each screen, the
-    # images are sent again by less after it switches to the alternate
-    # screen, in LESS_TERMCAP_ti; not in iTerm2, nor without images.
+    # In Ghostty, kitty and iTerm2 (3.7.10 or later), which keep the
+    # images for each screen, the images are sent again by less after it
+    # switches to the alternate screen, in LESS_TERMCAP_ti; not without
+    # images.
     # A stub of less tells LESS and the string.  Text::ANSI::Image 0.03
     # writes the sequences (resend).
     my $less = "$empty_config/less";
@@ -836,7 +837,8 @@ subtest q(image option) => sub {
 	my $env = shift;
 	`env COLUMNS=80 $env LESS=-R PAGER=$less $mdee -p --config image_term=80x24:16x34,image_tty=/dev/null @_ $md 2>&1`;
     };
-    for my $t ('TERM_PROGRAM=ghostty', 'TERM=xterm-kitty') {
+    for my $t ('TERM_PROGRAM=ghostty', 'TERM=xterm-kitty',
+	       'TERM_PROGRAM=iTerm.app TERM_PROGRAM_VERSION=3.7.10') {
 	my $out = $pager->($t);
 	like($out, qr/^LESS=\[-R\]$/m, qq(no -X: $t));
       SKIP: {
@@ -845,8 +847,93 @@ subtest q(image option) => sub {
 	    like($out, qr/^ti=\[~\[\?1049h~_Ga=T,U=1,i=\d+,f=100,t=f,/m, qq(sent again by less: $t));
 	}
     }
-    like($pager->('TERM_PROGRAM=iTerm.app TERM_PROGRAM_VERSION=3.7.3'), qr/^ti=\[\]$/m, q(not sent again in iTerm2));
     like($pager->('TERM_PROGRAM=ghostty', '--no-image'), qr/^ti=\[\]$/m, q(not sent again without images));
+
+    # --image-inline: the images are in the text, which less passes on
+    # with LESSANSIOSCCHARS ("_*", less 715), in place of being sent
+    # again in LESS_TERMCAP_ti; with an older less, as before
+    for my $how (qw(file data rows)) {
+	is(system("$mdee -n --image-inline=$how $md >/dev/null 2>&1") >> 8, 0, qq(--image-inline=$how is accepted));
+    }
+    $out = `$mdee -n --image-inline=other $md 2>&1`;
+    isnt($? >> 8, 0, q(--image-inline with another fails));
+    like($out, qr/--image-inline: file, data, rows or none/, q(the error tells them));
+    mkdir "$empty_config/715";
+    my $less715 = "$empty_config/715/less";
+    open $fh, '>', $less715 or die;
+    print $fh qq(#!/bin/sh\n[ "\$1" = --version ] && { echo "less 715"; exit; }\n),
+	qq(grep -c "\$(printf '\\033')_Ga=T,U=1,i=[0-9]*,f=100,t=f," | sed 's/^/apc=/'\n),
+	qq(echo "allow=[\$LESSANSIOSCALLOW]"\n),
+	qq(echo "osc=[\$LESSANSIOSCCHARS]"; printf 'ti=[%s]\\n' "\$LESS_TERMCAP_ti" | tr '\\033' '~'\n);
+    close $fh;
+    chmod 0755, $less715;
+    my $inline = sub {
+	my $env = shift;
+	`env COLUMNS=80 TERM_PROGRAM=ghostty LESS=-R $env PAGER=$less715 $mdee -p --config image_term=80x24:16x34,image_tty=/dev/null @_ $md 2>&1`;
+    };
+    $out = $inline->('', '--image-inline=file');
+    like($out, qr/^osc=\[\]_\*\]$/m, q(--image-inline: less passes the APC on));
+    like($out, qr/^ti=\[\]$/m, q(--image-inline: not sent again by less));
+    # less takes an APC for an OSC of no number, 0, which it passes
+    # on only when LESSANSIOSCALLOW has it
+    like($out, qr/^allow=\[8,0\]$/m, q(--image-inline: less passes an OSC of no number on));
+    like($inline->(q(LESSANSIOSCALLOW=52), q(--image-inline=file)), qr/^allow=\[52,0\]$/m,
+	 q(--image-inline: after LESSANSIOSCALLOW of the user));
+  SKIP: {
+	require Text::ANSI::Image::kitty;
+	Text::ANSI::Image::kitty->can('render_rows') or skip 'Text::ANSI::Image with inline', 1;
+	like($out, qr/^apc=1$/m, q(--image-inline=file: the path in the text));
+    }
+    like($inline->('LESSANSIOSCCHARS=]P', '--image-inline=file'), qr/^osc=\[\]P_\*\]$/m,
+	 q(--image-inline: after LESSANSIOSCCHARS of the user));
+    like($inline->('', '--image-inline=file', '--no-image'), qr/^osc=\[\]$/m, q(--image-inline: nothing without images));
+    # an older less does not pass them on: the images are sent as
+    # they are without it, and again in LESS_TERMCAP_ti
+    $out = `env COLUMNS=80 TERM_PROGRAM=ghostty LESS=-R PAGER=$less $mdee -n -p --image-inline=file $md 2>&1`;
+    unlike($out, qr/image_inline=/, q(--image-inline: not with less 700));
+    $out = $pager->('TERM_PROGRAM=ghostty', '--image-inline=file');
+    like($out, qr/^LESS=\[-R\]$/m, q(--image-inline: no -r for less 700));
+    unlike($out, qr/^ti=\[\]$/m, q(--image-inline: sent again with less 700));
+    like(`$mdee -n --image-inline=none $md 2>&1`, qr/^greple /m, q(--image-inline=none is accepted));
+
+    # The terminal tells its name, and whether it takes the images and
+    # reads the files (MDEE_PROBE in place of asking it): its name is
+    # believed before the environment, and with less 715 the images
+    # are in the text, by their files or their data
+    my $probe = sub {
+	my($probe, $env, @opt) = @_;
+	`env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION TERM=xterm-256color COLUMNS=80 LESS=-R $env MDEE_PROBE='$probe' $mdee -n -p --config image_term=80x24:16x34,image_tty=/dev/null @opt $md 2>&1`;
+    };
+    my $l715 = "PAGER=$less715";
+    like($probe->('iTerm2:3.7.10:1:1', $l715), qr/image_inline=file/, q(probe: by the files, read by the terminal));
+    like($probe->('iTerm2:3.7.10:1:0', $l715), qr/image_inline=data/, q(probe: by the data, on another machine));
+    like($probe->('ghostty:1.2.3:1:1', $l715), qr/image_inline=file/, q(probe: Ghostty));
+    like($probe->('kitty:0.39.1:1:0', $l715), qr/image_inline=data/, q(probe: kitty));
+    like($probe->('iTerm2:3.7.10:1:1', $l715, '--image-inline=rows'), qr/image_inline=rows/, q(probe: --image-inline given));
+    $out = $probe->('iTerm2:3.7.10:1:1', $l715, '--image-inline=none');
+    like($out, qr/image_types=/, q(probe: none, images shown));
+    unlike($out, qr/image_inline=/, q(probe: none, not in the text));
+    $out = $probe->('iTerm2:3.7.10:1:1', "PAGER=$less");
+    like($out, qr/image_types=/, q(probe: less 700, images shown));
+    unlike($out, qr/image_inline=/, q(probe: less 700, not in the text));
+    unlike($probe->('iTerm2:3.7.2:1:1', $l715), qr/image_types=/, q(probe: iTerm2 before 3.7.3));
+    unlike($probe->('ghostty:1.2.3:0:0', "TERM_PROGRAM=ghostty $l715"), qr/image_types=/,
+	   q(probe: no images when the terminal does not take them));
+    unlike($probe->('WezTerm:20240203:1:1', $l715), qr/image_types=/, q(probe: another terminal));
+    # no name: the environment decides, and the terminal still tells
+    # whether it takes the images
+    $out = $probe->('::1:0', "TERM_PROGRAM=ghostty $l715");
+    like($out, qr/image_inline=data/, q(probe: no name, Ghostty by the environment));
+    $out = $probe->('::0:0', "TERM_PROGRAM=ghostty $l715");
+    like($out, qr/image_types=/, q(probe: no name nor images, Ghostty by the environment));
+    unlike($out, qr/image_inline=/, q(probe: no name nor images, not in the text));
+    unlike($probe->('::1:1', $l715), qr/image_types=/, q(probe: no name, no terminal by the environment));
+    # not asked in a terminal of another program, as tmux, nor in one
+    # which does not know the sequences: as when it does not answer
+    for my $env ('TMUX=/tmp/tmux-1/default,1,0', 'STY=1.pts-0.host', 'INSIDE_EMACS=29.1,comint',
+		  'TERM=linux', 'TERM=dumb') {
+	unlike($probe->('iTerm2:3.7.10:1:1', "$env $l715"), qr/image_types=/, "probe: not asked with $env");
+    }
 };
 
 # Test: output width option (-w) and --fold-width

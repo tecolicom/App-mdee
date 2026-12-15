@@ -323,6 +323,14 @@ Available parameters:
                     less to send after it switches to the alternate
                     screen (LESS_TERMCAP_ti), where kitty and Ghostty
                     do not show those sent before (default: none)
+    image_inline    file, data or rows: the sequences which send an
+                    image are put in its rows, so that a pager sends
+                    it whenever it shows them: the path of its file,
+                    or the PNG itself, in the first row, or a slice of
+                    it in each row (see Text::ANSI::Image); the files
+                    made for them are kept in the cache of the
+                    diagrams (default: none, the images are sent by
+                    flush)
     image_align     left or center: where an image is put in the fold
                     width, or the terminal width (default: center)
     diagram_source  0: the code block of a diagram that is drawn
@@ -788,6 +796,7 @@ my $config = Getopt::EX::Config->new(
     image_tty       => '',       # where the data of the images goes (default: /dev/tty)
     image_osc       => 0,        # tell the file of each image in its rows, for ansi2pdf
     image_resend    => '',       # file for the sequences which send the images again by their files
+    image_inline    => '',       # file, data or rows: the images in the text, which send them whenever shown
     image_align     => 'center', # where an image is put: left or center
     mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdc, or mmdr when only that is found)
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
@@ -903,7 +912,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1162,6 +1171,10 @@ sub image_object {
         tty    => $config->{image_tty} || '/dev/tty',
         osc    => $config->{image_osc},
         $config->{image_resend} ? (resend => $config->{image_resend}) : (),
+        $config->{image_inline} ? (inline => $config->{image_inline}) : (),
+        # the files made for them (the slices of rows, and PNGs of
+        # others) are kept in the cache of the diagrams
+        $config->{image_inline} ? (cache => scalar App::Greple::md::Mermaid::cache_dir()) : (),
     );
 }
 

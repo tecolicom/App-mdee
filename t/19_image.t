@@ -98,6 +98,7 @@ my $doc = md('doc.md', "# Title\n\n![logo](a.png)\n\ntext with ![inline](a.png) 
     is(scalar @rows, 2, 'center: two rows');
     like($_, qr/^ {38}\e\[38;2;/, 'center: in the middle of the terminal width') for @rows;
     like(($rows->('fold=1,fold_width=20'))[0], qr/^ {8}\e\[38;2;/, 'center: in the middle of the fold width');
+    like(($rows->('fold=1,fold_width=20,image_room=4'))[0], qr/^ {10}\e\[38;2;/, 'center: image_room, the room at the right of the fold width');
     like(($rows->('image_align=left'))[0], qr/^\e\[38;2;/, 'left: at the left end');
     my $r = run("'-Mmd::config($base,$center,image_align=right)' $doc");
     isnt($r->status, 0, 'an unknown image_align dies');

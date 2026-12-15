@@ -337,6 +337,9 @@ Available parameters:
                     (default: 90%)
     image_align     left or center: where an image is put in the fold
                     width, or the terminal width (default: center)
+    image_room      columns at the right of the fold width, free of
+                    text, over which an image is centered as well
+                    (default: 0; mdee gives the run-in width)
     diagram_source  0: the code block of a diagram that is drawn
                     (mermaid in image_types) is not shown: in its
                     place, the note of what only the code says (see
@@ -803,6 +806,7 @@ my $config = Getopt::EX::Config->new(
     image_inline    => '',       # file, data or rows: the images in the text, which send them whenever shown
     image_width     => '90%',    # the most columns of an image: N% of the width, or N
     image_align     => 'center', # where an image is put: left or center
+    image_room      => 0,        # columns free at the right of the fold width, for centering
     mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdc, or mmdr when only that is found)
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
     mermaid_background => '',    # background of the diagrams, a color of CSS (default: #0d1117 in the dark mode, or white)
@@ -917,7 +921,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1228,7 +1232,9 @@ sub align_rows {
     $align =~ /^(?:left|center)$/
         or die "image_align: left or center expected: $align\n";
     @rows and $align eq 'center' or return @rows;
-    $width ||= ($img->terminal)[0] or return @rows;
+    # the room at the right of the fold width, which mdee leaves for
+    # the run-in, is free of text: the image is centered over it too
+    $width = $width ? $width + ($config->{image_room} || 0) : ($img->terminal)[0] or return @rows;
     my $cols = () = $rows[0] =~ /\x{10EEEE}/g;
     my $pad = ' ' x (($width - $cols) / 2);
     map { $pad . $_ } @rows;

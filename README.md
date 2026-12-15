@@ -981,7 +981,9 @@ image is not split across panes: if it does not fit in the rest of a
 pane, it starts in the next one (requires
 [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn) 1.71 or later).
 
-An image is put in the middle of the fold width.  With
+An image is put in the middle of the fold width, and of the run-in
+width at its right when the fold width is not given, which is free of
+text: in the middle of the pane, then.  With
 `--config image_align=left` it is put at the left end.
 
 ## Conditions

@@ -1048,6 +1048,7 @@ subtest q(output width option) => sub {
     like($two, qr/debug: nup .*--pane=2 -w 180 /, q(-w gives nup the pane count and the width));
     like($two, qr/fold_width=83\b/, q(fold width is derived from -w and the pane count));
     like($two, qr/table_width=86\b/, q(table width is the fold width and the run-in width but one));
+    like($two, qr/image_room=4\b/, q(images are centered over the run-in width too));
 
     my $one = `COLUMNS=300 $mdee -ddn -w 100 $test_md 2>&1`;
     like($one, qr/debug: nup .*--pane=1 -w 100 --column-opts --pages .*--$/m, q(single column passes -w and --pages));
@@ -1061,10 +1062,12 @@ subtest q(output width option) => sub {
 
     my $cat = `COLUMNS=300 $mdee -ddn -s cat -w 40 $test_md 2>&1`;
     like($cat, qr/fold_width=40\b/, q(without nup -w is the fold width));
+    unlike($cat, qr/image_room=/, q(no room for images when -w is the fold width));
 
     my $fold = `COLUMNS=300 $mdee -ddn -w 180 --fold-width=60 $test_md 2>&1`;
     like($fold, qr/fold_width=60\b/, q(--fold-width overrides the derived fold width));
     like($fold, qr/table_width=60\b/, q(--fold-width also sets the table width));
+    unlike($fold, qr/image_room=/, q(no room for images with --fold-width));
     like($fold, qr/debug: nup .* -w 180 /, q(--fold-width keeps the output width));
 
     my $plain = `COLUMNS=300 $mdee -ddn $test_md 2>&1`;

@@ -672,6 +672,9 @@ run_greple() {
     # Add fold/table/rule/heading_markup params
     [[ $fold  ]] && config_params+=("fold=1,fold_width=$fold_width,fold_runin=$runin,fold_runout=$runout,fold_boundary=$boundary" "table_width=$table_width")
     [[ $_intact_parts ]] && config_params+=("intact=$_intact_parts")
+    # the fold width derived leaves the run-in width free at its right,
+    # over which the images are centered as well
+    [[ $fold && $_fold_derived ]] && (( runin > 0 )) && config_params+=("image_room=$runin")
     [[ $_image ]] && config_params+=("image_types=$_image" ${_image_params[@]+"${_image_params[@]}"})
     [[ $table ]] && config_params+=("table=1") || config_params+=("table=0")
     [[ $trim  ]] && config_params+=("table_trim=1") || config_params+=("table_trim=0")
@@ -1988,7 +1991,9 @@ image is not split across panes: if it does not fit in the rest of a
 pane, it starts in the next one (requires
 L<ansicolumn(1)|App::ansicolumn> 1.71 or later).
 
-An image is put in the middle of the fold width.  With
+An image is put in the middle of the fold width, and of the run-in
+width at its right when the fold width is not given, which is free of
+text: in the middle of the pane, then.  With
 C<--config image_align=left> it is put at the left end.
 
 =head2 Conditions

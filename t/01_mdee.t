@@ -835,7 +835,7 @@ subtest q(image option) => sub {
     close $fh;
     my $pager = sub {
 	my $env = shift;
-	`env COLUMNS=80 $env LESS=-R PAGER=$less $mdee -p --config image_term=80x24:16x34,image_tty=/dev/null @_ $md 2>&1`;
+	`env COLUMNS=80 $env LESS=-R PAGER=$less $mdee -p --config image_term=80x24:16x34,image_tty=/dev/null,image_width=100% @_ $md 2>&1`;
     };
     for my $t ('TERM_PROGRAM=ghostty', 'TERM=xterm-kitty',
 	       'TERM_PROGRAM=iTerm.app TERM_PROGRAM_VERSION=3.7.10') {

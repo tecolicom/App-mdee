@@ -972,8 +972,11 @@ ratio; a percentage is not taken.  An image of a README with
 image of high resolution, with twice as many pixels as its size, is
 drawn finer on a Retina display, as in a browser.
 
-An image is reduced to fit within the fold width and within the
-terminal height minus four lines.  With nup, an
+An image is reduced to fit within 90% of the fold width, and within
+the terminal height minus four lines: a large image does not fill the
+width of the text.  `--config image_width=100%` lets it take the
+whole width, and `image_width=60` takes 60 columns at most.  A small
+image is not made larger.  With nup, an
 image is not split across panes: if it does not fit in the rest of a
 pane, it starts in the next one (requires
 [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn) 1.71 or later).
@@ -1186,7 +1189,7 @@ the diagrams are drawn on the background GitHub shows them on: the
 dark mode.
 
 A diagram is drawn in its own size, and shown at that size, in the
-cells of the terminal, reduced to the fold width when it is wider; a
+cells of the terminal, reduced to 90% of the fold width (`image_width`) when it is wider; a
 larger scale makes a small diagram take more cells, and fewer panes
 (`-C1`, or `-p`) leave more width for a wide one.  For this,
 **mmdc** is given the config of Mermaid in a file of `-c`, with

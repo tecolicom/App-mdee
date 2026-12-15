@@ -331,6 +331,10 @@ Available parameters:
                     made for them are kept in the cache of the
                     diagrams (default: none, the images are sent by
                     flush)
+    image_width     the most columns that an image takes: a percentage
+                    of the fold width, or of the terminal width, or a
+                    number of columns; a smaller image keeps its size
+                    (default: 90%)
     image_align     left or center: where an image is put in the fold
                     width, or the terminal width (default: center)
     diagram_source  0: the code block of a diagram that is drawn
@@ -797,6 +801,7 @@ my $config = Getopt::EX::Config->new(
     image_osc       => 0,        # tell the file of each image in its rows, for ansi2pdf
     image_resend    => '',       # file for the sequences which send the images again by their files
     image_inline    => '',       # file, data or rows: the images in the text, which send them whenever shown
+    image_width     => '90%',    # the most columns of an image: N% of the width, or N
     image_align     => 'center', # where an image is put: left or center
     mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdc, or mmdr when only that is found)
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
@@ -912,7 +917,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1201,6 +1206,19 @@ sub image_rows {
     $room < 1 ? $rows : min($room, $rows || $room);
 }
 
+# The most columns that an image takes (image_width): a percentage of
+# the width (the fold width, or that of the terminal), or a number of
+# columns, not more than the width.  A large image filling the width
+# looks cramped by the text; a small one is not made larger.
+sub image_width {
+    my($img, $width) = @_;
+    my $spec = $config->{image_width} // '';
+    $width ||= ($img->terminal)[0] or return 0;
+    $spec =~ /^(\d+(?:\.\d+)?)%\z/ and return int($width * $1 / 100) || 1;
+    $spec =~ /^[1-9]\d*\z/ and return min($spec, $width);
+    die "image_width: a percentage or a number of columns expected: $spec\n";
+}
+
 # The rows of an image, put in the middle of the width (the fold width,
 # or that of the terminal) with image_align=center.  An image is as
 # wide as the placeholders of a row.
@@ -1459,7 +1477,7 @@ my %colorize = (
             if (@diagram and $diagram->($lang, $start)) {
                 my $file = shift @diagram;
                 my $error = shift @error;
-                @rows = $img->rows($file, width => $width, rows => $config->{image_rows})
+                @rows = $img->rows($file, width => image_width($img, $width), rows => $config->{image_rows})
                     if $img and $file;
                 @rows = align_rows($img, $width, @rows);
                 @message = note_lines(error => $width, @$error) if $error and not @rows;
@@ -1567,7 +1585,7 @@ my %colorize = (
             }
             my $file = defined $url ? local_path($url, $dir) : undef;
             my @rows = $file ? $img->rows($file,
-                width => $width,
+                width => image_width($img, $width),
                 rows  => image_rows($img, $above),
                 (grep { defined } @size) ? (size => \@size) : (),
             ) : ();

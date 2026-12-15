@@ -103,6 +103,26 @@ my $doc = md('doc.md', "# Title\n\n![logo](a.png)\n\ntext with ![inline](a.png) 
     isnt($r->status, 0, 'an unknown image_align dies');
 }
 
+# image_width: a large image takes up to 90% of the fold width, or of
+# the terminal width, by default, and is put in the middle of the whole;
+# a small one keeps its size.  wide.png is 100 cells wide in 16x34.
+{
+    png("$dir/wide.png", 1600, 340);
+    my $wide = md('wide.md', "![wide](wide.png)\n");
+    my $term = "image_types=png,image_term=80x24:16x34,image_tty=$tty";
+    my $cols = sub {
+	my @r = grep { /$PH/ } split /\n/, mdee_out("$base,$term,$_[0]", $_[1] // $wide);
+	[ scalar(() = ($r[0] // '') =~ /$PH/g), ($r[0] // '') =~ /^( *)/ ? length $1 : 0 ];
+    };
+    is_deeply($cols->('mode=light'), [ 72, 4 ], 'image_width: 90% of the terminal by default, in the middle');
+    is_deeply($cols->('fold=1,fold_width=60'), [ 54, 3 ], 'image_width: 90% of the fold width');
+    is_deeply($cols->('image_width=100%'), [ 80, 0 ], 'image_width=100%: the whole width');
+    is_deeply($cols->('image_width=50'), [ 50, 15 ], 'image_width=50: columns');
+    is_deeply($cols->('mode=light', $doc), [ 4, 38 ], 'image_width: a small image keeps its size');
+    my $r = run("'-Mmd::config($base,$term,image_width=wide)' $wide");
+    isnt($r->status, 0, 'an unknown image_width dies');
+}
+
 # image_osc=1: each row tells the file of the image, for ansi2pdf
 {
     unlike(mdee_out("$base,$img", $doc), qr/\e\]7771;/, 'no OSC by default');

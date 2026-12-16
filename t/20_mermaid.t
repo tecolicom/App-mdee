@@ -267,6 +267,7 @@ my $doc = md('doc.md', join '',
     require App::Greple::md::Mermaid;
     {
 	local $ENV{PATH} = "$dir/none";
+	no warnings 'once';
 	local $App::Greple::md::Mermaid::COMMAND;
 	my @errors;
 	my @f = App::Greple::md::Mermaid::diagram_files(

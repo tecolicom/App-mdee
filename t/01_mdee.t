@@ -1035,7 +1035,7 @@ subtest q(pane option with rows) => sub {
     like($run->('-C2,3 -R1'), qr/debug: nup .*-R 1 .*--pane=2,3/,
          q(-R is given to nup with -C C,R));
 
-    for my $bad (qw(2x2 a ,2 2,)) {
+    for my $bad (q(2x2), q(a), q(,2), q(2,)) {
         like($run->("-C$bad"), qr/\Q$bad\E: invalid argument/, qq(-C$bad is an error));
     }
 };
@@ -1240,6 +1240,16 @@ subtest 'file name starting with a dash' => sub {
     ok(!-e $mark, 'its name is not taken as an option of greple');
     like($out, qr/dash/, 'its text is shown');
     like(`$mdee -n -f -- '$dir/$name'`, qr/ -- \Q'$dir\E/, 'greple is given -- before the file names');
+};
+
+# Without TERM in the environment, bash sets TERM=dumb of its own,
+# which is not exported: tput is not run then, as it would say that
+# TERM has no value
+subtest 'no TERM in the environment' => sub {
+    local $ENV{COLUMNS};
+    delete local $ENV{TERM};
+    my $out = `$mdee -n $test_md 2>&1 >/dev/null`;
+    is($out, '', 'nothing on the standard error');
 };
 
 done_testing;

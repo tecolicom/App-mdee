@@ -424,8 +424,10 @@ fi
 (( fold_width == 0 )) && fold_width=${default[fold_width]:-0}
 # tput reads the size from stderr when stdout is captured, so do not
 # redirect it; without TERM (docker run without a tty) tput only
-# complains, so skip it and fall back to 80 below
-(( width > 0 )) || [[ $_paper ]] || [[ ! ${TERM:-} ]] || : ${COLUMNS:=$(tput cols)}
+# complains, so skip it and fall back to 80 below; bash sets TERM=dumb
+# of its own then, which tput does not get, as it is not exported
+(( width > 0 )) || [[ $_paper ]] || [[ $(declare -p TERM 2>/dev/null) != 'declare -x'* ]] ||
+    : ${COLUMNS:=$(tput cols)}
 if (( width > 0 )); then
     _total=$width
 elif [[ $_paper ]]; then

@@ -287,7 +287,6 @@ help() {
     sed -nE \
         -e '/^$/N' \
         -e '/^\n*=head1 (NAME|VERSION|SYNOPSIS)$/!{ /^\n*=head1/q; }' \
-        -e 's/^(\n*)=head[0-9]* */\1/' \
         -e '/^\n*([#=]|$)/!p' \
         <<< "$pod"
     exit 0

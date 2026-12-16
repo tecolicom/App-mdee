@@ -3,6 +3,10 @@
 
 mdee - em·dee, Markdown Easy on the Eyes
 
+# VERSION
+
+Version 1.38
+
 # SYNOPSIS
 
     mdee [ options ] file ...
@@ -57,10 +61,6 @@ mdee - em·dee, Markdown Easy on the Eyes
      -T  --device=#         output device: tty, pdf, or a paper for PDF
                             (e.g., a4, a4p, a3l)
      -o  --output=FILE      output file (PDF when it ends with .pdf)
-
-# VERSION
-
-Version 1.38
 
 # DESCRIPTION
 

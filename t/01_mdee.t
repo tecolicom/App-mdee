@@ -59,6 +59,22 @@ subtest 'help option' => sub {
     like($out, qr/\[no-\]fold/, '--help shows --fold option');
     like($out, qr/\[no-\]table/, '--help shows --table option');
     like($out, qr/\[no-\]nup/, '--help shows --nup option');
+    like($out, qr/^Version \d/m, '--help shows the version');
+    unlike($out, qr/^=|^\s*\z/m, 'no POD commands and no empty line at the end');
+
+    # only NAME, VERSION and SYNOPSIS, wherever they are and whatever
+    # comes after them in the POD at the top of the script
+    my $dir = tempdir(CLEANUP => 1);
+    open my $in, '<', $mdee or die;
+    my $script = do { local $/; <$in> };
+    $script =~ s/^=cut$/=head1 EXTRA\n\nNot for help.\n\n=cut/m or die;
+    open my $fh, '>', "$dir/mdee" or die;
+    print $fh $script;
+    close $fh;
+    chmod 0755, "$dir/mdee";
+    my $extra = `$dir/mdee --help 2>&1`;
+    unlike($extra, qr/EXTRA|Not for help/, '--help leaves out the other sections');
+    like($extra, qr/--mode/, '--help still shows the options');
 };
 
 # Test: version option

@@ -22,6 +22,10 @@ define pod <<'=cut'
 
 mdee - em·dee, Markdown Easy on the Eyes
 
+=head1 VERSION
+
+Version 1.38
+
 =head1 SYNOPSIS
 
     mdee [ options ] file ...
@@ -76,10 +80,6 @@ mdee - em·dee, Markdown Easy on the Eyes
      -T  --device=#         output device: tty, pdf, or a paper for PDF
                             (e.g., a4, a4p, a3l)
      -o  --output=FILE      output file (PDF when it ends with .pdf)
-
-=head1 VERSION
-
-Version 1.38
 
 =cut
 
@@ -282,12 +282,13 @@ detect_terminal_mode() {
 # Option callbacks
 ##############################################################################
 
+# NAME, VERSION and SYNOPSIS, up to any other section
 help() {
-    sed -E \
+    sed -nE \
         -e '/^$/N' \
+        -e '/^\n*=head1 (NAME|VERSION|SYNOPSIS)$/!{ /^\n*=head1/q; }' \
         -e 's/^(\n*)=head[0-9]* */\1/' \
-        -e '/^\n*[#=]/d' \
-        -e '/Version/q' \
+        -e '/^\n*([#=]|$)/!p' \
         <<< "$pod"
     exit 0
 }

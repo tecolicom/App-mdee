@@ -165,10 +165,11 @@ in multi-column layout with page-by-page pagination — content is
 split into terminal-height pages viewed through a pager.
 
 When only one column fits, **mdee** still uses nup for formatting
-(borders, document layout) but disables page-by-page splitting,
-so the content scrolls continuously in the pager.  This avoids
-wasted space from page breaks on narrow terminals while
-maintaining the same visual appearance.
+(document layout) but disables page-by-page splitting, so the
+content scrolls continuously in the pager.  This avoids wasted space
+from page breaks on narrow terminals.  The border is not drawn then
+(`none`), unless `--bs` is given, and the text is as wide as the
+screen, but the run-in width (see `--runin`).
 
 To force page-by-page pagination even in single-column layout,
 specify `--nup` explicitly.  The `--pane-width` (`-S`) option
@@ -833,8 +834,9 @@ bold text, etc.).
     after a comma: `-C2,2` is 2 columns and 2 rows on a page, the same
     as `-C2 -R2`.  When not specified (or 0),
     the number of columns is calculated from the output width
-    (`--width`, default terminal width) and `--pane-width`.  If only 1 column fits, nup formatting (borders
-    etc.) is preserved but pagination is handled by the pager instead.
+    (`--width`, default terminal width) and `--pane-width`.  If only 1 column fits, nup formatting
+    is preserved but pagination is handled by the pager instead, without
+    the border.
     Use `--nup` to force nup's native pagination even in single column.
 
 - **-R** _N_, **--row**=_N_
@@ -860,7 +862,8 @@ bold text, etc.).
 
 - **--bs**=_STYLE_, **--border-style**=_STYLE_
 
-    Set the border style.
+    Set the border style.  Default is the one of [nup(1)](https://metacpan.org/pod/App%3A%3Anup), and `none`
+    when only one column fits and the pages go to the pager.
 
 - **--**\[**no-**\]**page-number**
 

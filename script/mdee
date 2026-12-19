@@ -509,16 +509,34 @@ case $boundary in
     *) die "--boundary: word, space or none expected, not '$boundary'" ;;
 esac
 
+# --lateral: a single pane has nothing to put on the right, and goes to
+# the pager as without it (as nup -A -L does), unless --nup is given
+if [[ $lateral ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} && ! $_paper ]]; then
+    lateral=
+fi
+
+# A single pane goes to the pager without pages, unless nup has to
+# write the output to PDF or to a file (see the stages below).  It has
+# nothing for the border to part, and the border is not drawn, unless
+# --bs is given.
+_single= _no_border= _border=3
+if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} ]] \
+    && [[ ! $_paper && ! $output ]]; then
+    _single=1
+    [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1 _border=0
+fi
+
 # Fold width default: --fold-width > config default > derived from the output width.
 # Without nup the text is the whole output; with nup each pane is
-# (output width / _cols) wide, minus 3 for borders and padding and
-# the run-in width that ansicolumn keeps free when it folds.
+# (output width / _cols) wide, minus 3 for borders and padding (none
+# without the border) and the run-in width that ansicolumn keeps free
+# when it folds.
 _fold_derived=
 if (( fold_width == 0 )); then
     if [[ ! $nup ]] && (( width > 0 )); then
         fold_width=$width
     elif (( _cols > 0 )); then
-        fold_width=$(( ${_total:-80} / _cols - 3 - runin ))
+        fold_width=$(( ${_total:-80} / _cols - _border - runin ))
         _fold_derived=1
     else
         fold_width=$(( pane_width - 3 - runin ))
@@ -739,10 +757,12 @@ run_nup() {
     fi
 }
 # --pane=1 unless -C1 has put it in pass_nup already
+# A single pane without pages has no border (see _single above)
 run_column() {
-    local -a _pane=()
+    local -a _pane=() _bs=()
     (( pane == 0 )) && _pane=(--pane=1)
-    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
+    [[ $_no_border ]] && _bs=(--bs none)
+    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
 }
 run_cat_v()  { invoke cat-v --nl=0; }
 run_pager()  { invoke ${PAGER:-less}; }
@@ -769,12 +789,6 @@ unset _no_settings
 # same run-in and run-out rather than those in ~/.ansicolumnrc, and
 # the boundary, so that paragraphs fold like the lists (App::nup >= 1.10)
 pass_nup+=("--runin=$runin" "--runout=$runout" "--boundary=$boundary")
-
-# --lateral: a single pane has nothing to put on the right, and goes to
-# the pager as without it (as nup -A -L does), unless --nup is given
-if [[ $lateral ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} && ! $_paper ]]; then
-    lateral=
-fi
 
 # Add pane/pane-width to pass_nup
 (( pane_width != 85 )) && pass_nup+=("--pane-width=$pane_width")
@@ -970,10 +984,8 @@ _intact_parts=
 declare -a stages=(run_greple)
 [[ ${cat_v:-} ]] && stages+=(run_cat_v)
 if [[ $nup ]]; then
-    # a single pane goes to the pager, unless nup has to write the
-    # output to PDF or to a file
-    if (( _cols == 1 )) && [[ ! ${_nup_explicit:-} ]] && [[ ! ${parallel:-} ]] \
-        && [[ ! $_paper && ! $output ]]; then
+    # a single pane goes to the pager (see _single above)
+    if [[ $_single ]]; then
         stages+=(run_column run_pager)
     else
         stages+=(run_nup)
@@ -1129,10 +1141,11 @@ in multi-column layout with page-by-page pagination — content is
 split into terminal-height pages viewed through a pager.
 
 When only one column fits, B<mdee> still uses nup for formatting
-(borders, document layout) but disables page-by-page splitting,
-so the content scrolls continuously in the pager.  This avoids
-wasted space from page breaks on narrow terminals while
-maintaining the same visual appearance.
+(document layout) but disables page-by-page splitting, so the
+content scrolls continuously in the pager.  This avoids wasted space
+from page breaks on narrow terminals.  The border is not drawn then
+(C<none>), unless C<--bs> is given, and the text is as wide as the
+screen, but the run-in width (see C<--runin>).
 
 To force page-by-page pagination even in single-column layout,
 specify C<--nup> explicitly.  The C<--pane-width> (C<-S>) option
@@ -1842,8 +1855,9 @@ Set the number of columns (panes).  The number of rows may follow
 after a comma: C<-C2,2> is 2 columns and 2 rows on a page, the same
 as C<-C2 -R2>.  When not specified (or 0),
 the number of columns is calculated from the output width
-(C<--width>, default terminal width) and C<--pane-width>.  If only 1 column fits, nup formatting (borders
-etc.) is preserved but pagination is handled by the pager instead.
+(C<--width>, default terminal width) and C<--pane-width>.  If only 1 column fits, nup formatting
+is preserved but pagination is handled by the pager instead, without
+the border.
 Use C<--nup> to force nup's native pagination even in single column.
 
 =item B<-R> I<N>, B<--row>=I<N>
@@ -1869,7 +1883,8 @@ columns is given by C<--pane> or C<--parallel>.
 
 =item B<--bs>=I<STYLE>, B<--border-style>=I<STYLE>
 
-Set the border style.
+Set the border style.  Default is the one of L<nup(1)|App::nup>, and C<none>
+when only one column fits and the pages go to the pager.
 
 =item B<-->[B<no->]B<page-number>
 

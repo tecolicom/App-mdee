@@ -374,7 +374,7 @@ subtest 'config file defaults' => sub {
         close $fh;
         my $out = `COLUMNS=200 XDG_CONFIG_HOME=$tmpdir $mdee -ddn --mode=light $test_md 2>&1`;
         like($out, qr/debug: nup .*-w 40/, 'default[width]=40 sets the output width');
-        like($out, qr/fold_width=33\b/, 'default[width]=40 gives a fold width of 33');
+        like($out, qr/fold_width=36\b/, 'default[width]=40 gives a fold width of 36, in one pane without the border');
     }
 
     # Test default[fold_width]
@@ -1072,7 +1072,7 @@ subtest q(output width option) => sub {
 
     my $one = `COLUMNS=300 $mdee -ddn -w 100 $test_md 2>&1`;
     like($one, qr/debug: nup .*--pane=1 -w 100 --column-opts --pages .*--$/m, q(single column passes -w and --pages));
-    like($one, qr/fold_width=93\b/, q(single column fold width is -w minus 7));
+    like($one, qr/fold_width=96\b/, q(single column fold width is -w minus the run-in, without the border));
 
     my $par = `COLUMNS=300 $mdee -ddn -V -w 180 $test_md $test_md 2>&1`;
     like($par, qr/debug: nup .*-V --pane=2 -w 180 --column-opts --pages .*--$/m, q(--parallel passes -w));
@@ -1111,6 +1111,25 @@ subtest q(tables kept intact) => sub {
     like($catv, qr/table_width=83\b/, q(without --intact the table width is the fold width));
     my $fw = `COLUMNS=300 $mdee -ddn -w 180 --fold-width=60 $test_md 2>&1`;
     like($fw, qr/table_width=60\b/, q(a fold width given is the table width, with --intact too));
+};
+
+# Test: a single pane, which goes to the pager without pages, has no
+# border, unless --bs is given, and the text is as wide as the screen
+# but the run-in
+subtest q(border of one pane) => sub {
+    my $one = `COLUMNS=100 $mdee -n $test_md 2>&1`;
+    like($one, qr/^ *\| nup .*--no-paginate .*--bs none /m, q(one pane: --bs none));
+    like($one, qr/fold_width=96\b/, q(one pane: the fold width is the screen but the run-in));
+    like($one, qr/table_width=99\b/, q(one pane: the table width is the screen but one));
+    my $given = `COLUMNS=100 $mdee -n --bs round-box $test_md 2>&1`;
+    like($given, qr/^ *\| nup .*--bs round-box /m, q(one pane: --bs given));
+    unlike($given, qr/--bs none/, q(one pane: no none with --bs given));
+    like($given, qr/fold_width=93\b/, q(one pane with --bs: the border is left out of the width));
+    my $two = `COLUMNS=200 $mdee -n $test_md 2>&1`;
+    unlike($two, qr/--bs none/, q(two panes: the border of nup));
+    my $forced = `COLUMNS=100 $mdee -n --nup $test_md 2>&1`;
+    unlike($forced, qr/--bs none/, q(one pane with --nup: the border of nup));
+    like($forced, qr/fold_width=93\b/, q(one pane with --nup: the border is left out of the width));
 };
 
 # Test: --lateral (-L) gives nup --lateral

@@ -1073,8 +1073,8 @@ off, shows the image again.
 Without **--image-inline**, the images are in the text when `less` is
 715 or later and the terminal tells that it takes them (see
 ["Conditions"](#conditions)): by `file` when it reads the files, and by `data`
-when it does not, on another machine, or in herdr, which does not read
-the files.  Otherwise, or with
+when it does not, on another machine, or in herdr, which drops a large
+image sent by its path.  Otherwise, or with
 **--image-inline=none**, they are sent to the terminal once, and again
 by `less` when it switches to the alternate screen (see
 `LESS_TERMCAP_ti` in ["Less Environment Variables"](#less-environment-variables)).

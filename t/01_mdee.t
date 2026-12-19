@@ -946,7 +946,8 @@ subtest q(image option) => sub {
     unlike($probe->('::1:1', $l715), qr/image_types=/, q(probe: no name, no terminal by the environment));
     # herdr does not tell its name, and takes the images with
     # kitty_graphics of its configuration
-    like($probe->('::1:1', "HERDR_ENV=1 $l715"), qr/image_inline=file/, q(probe: herdr which takes the images));
+    like($probe->('::1:1', "HERDR_ENV=1 $l715"), qr/image_inline=data/, q(probe: herdr which takes the images));
+    like($probe->('kitty:0.39.1:1:1', "HERDR_ENV=1 $l715"), qr/image_inline=data/, q(probe: herdr by the data, which drops a large file));
     unlike($probe->('::0:0', "HERDR_ENV=1 $l715"), qr/image_types=/, q(probe: herdr without kitty_graphics));
     # not asked in a terminal of another program, as tmux, nor in one
     # which does not know the sequences: as when it does not answer

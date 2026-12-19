@@ -941,9 +941,11 @@ if [[ $_image_types && ! $output && ! $_paper && ! ${cat_v:-} ]] \
     # Not given, the images are in the text with less 715, when the
     # terminal tells that it takes them: by the paths of the files when
     # it reads them, by their data when it does not (on another
-    # machine).  none, or another less, given or not, is the way above.
+    # machine), and in herdr, which drops a large image sent by its
+    # path ("oversized graphics payload" in its log) but not by its data.
+    # none, or another less, given or not, is the way above.
     if [[ ! $image_inline && $_probe_graphics == 1 ]] && image_pagers 715; then
-        [[ $_probe_file == 1 ]] && image_inline=file || image_inline=data
+        [[ $_probe_file == 1 && ! ${HERDR_ENV:-} ]] && image_inline=file || image_inline=data
     fi
     [[ $image_inline == none ]] && image_inline=
     if [[ $image_inline ]] && image_pagers 715; then
@@ -2115,8 +2117,8 @@ off, shows the image again.
 Without B<--image-inline>, the images are in the text when C<less> is
 715 or later and the terminal tells that it takes them (see
 L</Conditions>): by C<file> when it reads the files, and by C<data>
-when it does not, on another machine, or in herdr, which does not read
-the files.  Otherwise, or with
+when it does not, on another machine, or in herdr, which drops a large
+image sent by its path.  Otherwise, or with
 B<--image-inline=none>, they are sent to the terminal once, and again
 by C<less> when it switches to the alternate screen (see
 C<LESS_TERMCAP_ti> in L</Less Environment Variables>).

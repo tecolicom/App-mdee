@@ -996,8 +996,9 @@ no `-o` or `--cat-v` (see below for paper).  Through a pipe, the image data is
 still sent to the terminal, and the program at the other end shows
 the rows, as `mdee -f file.md | LESSUTFCHARDEF=10EEEE:p less -R`
 does.
-- The terminal is iTerm2 3.7.3 or later, Ghostty or kitty, and
-takes the images.
+- The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
+[herdr](https://herdr.dev) with `kitty_graphics`
+in its configuration, and takes the images.
 - The pager is `less` 632 or later, which supports
 `LESSUTFCHARDEF`.
 
@@ -1008,7 +1009,9 @@ machine by its path, which it does not on another one, over ssh.  It
 is identified by its name, which comes over ssh as well.  When it does
 not tell its name, or when the output is a pipe, it is identified from
 the environment: `TERM_PROGRAM=iTerm.app` and `TERM_PROGRAM_VERSION`,
-`TERM_PROGRAM=ghostty`, or `TERM=xterm-kitty`.  A terminal started
+`TERM_PROGRAM=ghostty`, or `TERM=xterm-kitty`.  herdr, which does not
+tell its name, is identified by `HERDR_ENV`, when it takes the
+images.  A terminal started
 from another one (for example, by `open -a` from iTerm2) may inherit
 the wrong `TERM_PROGRAM`.  Use `--no-image` in that case.
 

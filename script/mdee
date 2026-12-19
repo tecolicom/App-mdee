@@ -802,6 +802,8 @@ image_terminal() {
         iterm2)        [[ $_probe_graphics == 1 ]] && version_ge "$_probe_version" 3.7.3; return ;;
         ghostty|kitty) [[ $_probe_graphics == 1 ]]; return ;;
     esac
+    # herdr tells no name, and takes the images with kitty_graphics
+    [[ ${HERDR_ENV:-} && $_probe_graphics == 1 ]] && return 0
     case ${TERM_PROGRAM:-} in
         iTerm.app) version_ge "${TERM_PROGRAM_VERSION:-0}" 3.7.3 ;;
         ghostty)   return 0 ;;
@@ -2017,8 +2019,9 @@ still sent to the terminal, and the program at the other end shows
 the rows, as C<mdee -f file.md | LESSUTFCHARDEF=10EEEE:p less -R>
 does.
 
-=item * The terminal is iTerm2 3.7.3 or later, Ghostty or kitty, and
-takes the images.
+=item * The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
+L<herdr|https://herdr.dev> with C<kitty_graphics>
+in its configuration, and takes the images.
 
 =item * The pager is C<less> 632 or later, which supports
 C<LESSUTFCHARDEF>.
@@ -2032,7 +2035,9 @@ machine by its path, which it does not on another one, over ssh.  It
 is identified by its name, which comes over ssh as well.  When it does
 not tell its name, or when the output is a pipe, it is identified from
 the environment: C<TERM_PROGRAM=iTerm.app> and C<TERM_PROGRAM_VERSION>,
-C<TERM_PROGRAM=ghostty>, or C<TERM=xterm-kitty>.  A terminal started
+C<TERM_PROGRAM=ghostty>, or C<TERM=xterm-kitty>.  herdr, which does not
+tell its name, is identified by C<HERDR_ENV>, when it takes the
+images.  A terminal started
 from another one (for example, by C<open -a> from iTerm2) may inherit
 the wrong C<TERM_PROGRAM>.  Use C<--no-image> in that case.
 

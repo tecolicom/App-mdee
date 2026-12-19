@@ -918,7 +918,7 @@ subtest q(image option) => sub {
     # are in the text, by their files or their data
     my $probe = sub {
 	my($probe, $env, @opt) = @_;
-	`env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION TERM=xterm-256color COLUMNS=80 LESS=-R $env MDEE_PROBE='$probe' $mdee -n -p --config image_term=80x24:16x34,image_tty=/dev/null @opt $md 2>&1`;
+	`env -u TERM_PROGRAM -u TERM_PROGRAM_VERSION -u HERDR_ENV TERM=xterm-256color COLUMNS=80 LESS=-R $env MDEE_PROBE='$probe' $mdee -n -p --config image_term=80x24:16x34,image_tty=/dev/null @opt $md 2>&1`;
     };
     my $l715 = "PAGER=$less715";
     like($probe->('iTerm2:3.7.10:1:1', $l715), qr/image_inline=file/, q(probe: by the files, read by the terminal));
@@ -944,6 +944,10 @@ subtest q(image option) => sub {
     like($out, qr/image_types=/, q(probe: no name nor images, Ghostty by the environment));
     unlike($out, qr/image_inline=/, q(probe: no name nor images, not in the text));
     unlike($probe->('::1:1', $l715), qr/image_types=/, q(probe: no name, no terminal by the environment));
+    # herdr does not tell its name, and takes the images with
+    # kitty_graphics of its configuration
+    like($probe->('::1:1', "HERDR_ENV=1 $l715"), qr/image_inline=file/, q(probe: herdr which takes the images));
+    unlike($probe->('::0:0', "HERDR_ENV=1 $l715"), qr/image_types=/, q(probe: herdr without kitty_graphics));
     # not asked in a terminal of another program, as tmux, nor in one
     # which does not know the sequences: as when it does not answer
     for my $env ('TMUX=/tmp/tmux-1/default,1,0', 'STY=1.pts-0.host', 'INSIDE_EMACS=29.1,comint',

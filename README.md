@@ -815,9 +815,10 @@ bold text, etc.).
     `--lateral`.  The screen shows as many pages as without it, and
     space and `b` of `less` move by the screen as usual, while `h` and
     `l` move by one page; see [nup(1)](https://metacpan.org/pod/App%3A%3Anup) for the keys and the
-    build of `less` that keeps the pages at the edge of the screen.  A
-    single pane goes to nup as well, so that the pages can be shifted one
-    by one.  It is ignored with `-o`, which writes the pages as without
+    build of `less` that keeps the pages at the edge of the screen.  When
+    only one column fits, there is nothing to put on the right, and it is
+    turned off: the pages go to the pager as without it, unless `--nup`
+    is given.  It is ignored with `-o`, which writes the pages as without
     it.  It cannot be used with `--width`, and nup refuses it with rows
     (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
     With `--parallel`, the files go on to the right in the same way,

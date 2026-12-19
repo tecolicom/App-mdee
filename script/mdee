@@ -770,6 +770,12 @@ unset _no_settings
 # the boundary, so that paragraphs fold like the lists (App::nup >= 1.10)
 pass_nup+=("--runin=$runin" "--runout=$runout" "--boundary=$boundary")
 
+# --lateral: a single pane has nothing to put on the right, and goes to
+# the pager as without it (as nup -A -L does), unless --nup is given
+if [[ $lateral ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} && ! $_paper ]]; then
+    lateral=
+fi
+
 # Add pane/pane-width to pass_nup
 (( pane_width != 85 )) && pass_nup+=("--pane-width=$pane_width")
 (( pane != 0 ))        && pass_nup+=("--pane=$pane${_rows:+,$_rows}")
@@ -963,9 +969,9 @@ declare -a stages=(run_greple)
 [[ ${cat_v:-} ]] && stages+=(run_cat_v)
 if [[ $nup ]]; then
     # a single pane goes to the pager, unless nup has to write the
-    # output to PDF or to a file, or to put the pages in one row
+    # output to PDF or to a file
     if (( _cols == 1 )) && [[ ! ${_nup_explicit:-} ]] && [[ ! ${parallel:-} ]] \
-        && [[ ! $_paper && ! $output && ! $lateral ]]; then
+        && [[ ! $_paper && ! $output ]]; then
         stages+=(run_column run_pager)
     else
         stages+=(run_nup)
@@ -1816,9 +1822,10 @@ Put all the pages in one row, given to L<nup(1)|App::nup> as its
 C<--lateral>.  The screen shows as many pages as without it, and
 space and C<b> of C<less> move by the screen as usual, while C<h> and
 C<l> move by one page; see L<nup(1)|App::nup> for the keys and the
-build of C<less> that keeps the pages at the edge of the screen.  A
-single pane goes to nup as well, so that the pages can be shifted one
-by one.  It is ignored with C<-o>, which writes the pages as without
+build of C<less> that keeps the pages at the edge of the screen.  When
+only one column fits, there is nothing to put on the right, and it is
+turned off: the pages go to the pager as without it, unless C<--nup>
+is given.  It is ignored with C<-o>, which writes the pages as without
 it.  It cannot be used with C<--width>, and nup refuses it with rows
 (C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
 With C<--parallel>, the files go on to the right in the same way,

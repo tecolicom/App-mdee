@@ -1121,10 +1121,14 @@ subtest q(lateral option) => sub {
     my $plain = `COLUMNS=300 $mdee -ddn $test_md 2>&1`;
     unlike($plain, qr/--lateral/, q(without it nup gets no --lateral));
 
-    # a single pane goes to nup as well, to be shifted page by page
+    # a single pane has nothing to put on the right, and goes to the
+    # pager as without -L, unless --nup is given
     my $one = `COLUMNS=100 $mdee -ddn -L $test_md 2>&1`;
-    like($one, qr/debug: nup .*--lateral/, q(-L with one pane runs nup));
-    unlike($one, qr/--no-paginate/, q(-L with one pane does not go to the pager directly));
+    unlike($one, qr/--lateral/, q(-L with one pane gives nup no --lateral));
+    like($one, qr/--no-paginate/, q(-L with one pane goes to the pager));
+    my $forced = `COLUMNS=100 $mdee -ddn -L --nup $test_md 2>&1`;
+    like($forced, qr/debug: nup .*--lateral/, q(-L --nup with one pane gives nup --lateral));
+    unlike($forced, qr/--no-paginate/, q(-L --nup with one pane does not go to the pager directly));
 
     # with --parallel, the screen shows as many files as fit, and the
     # rest go on to the right; not more panes than files
@@ -1154,6 +1158,8 @@ subtest q(lateral option) => sub {
     unlike($run->("-w 180 $test_md"), qr/--lateral/, q(default[lateral] is left out with -w));
     unlike($run->("-C2,2 $test_md"), qr/--lateral/, q(default[lateral] is left out with rows));
     like($run->("-V $test_md $test_md"), qr/debug: nup .*--lateral/, q(default[lateral] is used with --parallel));
+    unlike(`COLUMNS=100 XDG_CONFIG_HOME=$tmpdir $mdee -ddn --mode=light $test_md 2>&1`, qr/--lateral/,
+           q(default[lateral] is left out with one pane));
 
     $config->("default[lateral]=1\ndefault[width]=180\n");
     my $both = $run->($test_md);

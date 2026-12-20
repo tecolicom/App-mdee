@@ -69,6 +69,7 @@ Version 1.40
     --hm --heading-markup=# enable markup in headings (all/bold/...)
          --show=#           set field visibility (e.g., italic=1)
      -C  --pane=#[,#]       number of columns, and rows
+     -1 .. -9               same as -C1 .. -C9
      -R  --row=#            number of rows
      -G  --grid=#           grid layout (e.g., 2x3)
      -P  --page=#           page height in lines
@@ -235,6 +236,10 @@ declare -A OPTS=(
     [          cat-v |               # visualize whitespace  ]=
 )
 
+# -1 .. -9 (pane1 .. pane9): -C1 .. -C9, by columns() below
+for _n in {1..9}; do OPTS[pane$_n|$_n!columns]=; done
+unset _n
+
 ##############################################################################
 # Theme base colors
 ##############################################################################
@@ -302,6 +307,13 @@ pager() {
 }
 
 runlen() { runin=$2 runout=$2; }
+
+# -1 .. -9 (pane1 .. pane9): the number of columns, as -C, taken from
+# the name of the option; --no-pane2 (no value) gives nothing
+columns() {
+    [[ ${2:-} ]] && pane=${1#pane}
+    return 0
+}
 
 filter() {
     style=filter
@@ -1861,6 +1873,11 @@ the number of columns is calculated from the output width
 is preserved but pagination is handled by the pager instead, without
 the border.
 Use C<--nup> to force nup's native pagination even in single column.
+
+=item B<-1> .. B<-9>
+
+Same as C<-C1> .. C<-C9>: C<-2> makes 2 columns, as C<pr -2> and
+C<nup -2> do.
 
 =item B<-R> I<N>, B<--row>=I<N>
 

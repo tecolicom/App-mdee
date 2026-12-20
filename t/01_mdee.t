@@ -1061,6 +1061,18 @@ subtest q(pane option with rows) => sub {
     }
 };
 
+subtest q(-1 .. -9 as -C1 .. -C9) => sub {
+    my $run = sub { my $opt = shift; scalar `COLUMNS=200 $mdee -ddn $opt $test_md 2>&1` };
+
+    my $two = $run->(q(-2));
+    like($two, qr/debug: nup .*--pane=2(?: |$)/m, q(-2 gives nup two columns));
+    like($two, qr/fold_width=93\b/, q(-2 folds for two columns, as -C2));
+    like($run->(q(-3)), qr/debug: nup .*--pane=3(?: |$)/m, q(-3 is -C3));
+    like($run->(q(-2 -C3)), qr/debug: nup .*--pane=3(?: |$)/m, q(the last one counts: -2 -C3));
+    like($run->(q(-C3 -2)), qr/debug: nup .*--pane=2(?: |$)/m, q(the last one counts: -C3 -2));
+    unlike($run->(q(--no-pane2)), qr/--pane=/, q(--no-pane2 gives nothing));
+};
+
 subtest q(output width option) => sub {
     my $help = `$mdee --help 2>&1`;
     like($help, qr/--fold-width/, q(--help shows --fold-width option));

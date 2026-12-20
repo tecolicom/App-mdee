@@ -50,6 +50,7 @@ Version 1.40
     --hm --heading-markup=# enable markup in headings (all/bold/...)
          --show=#           set field visibility (e.g., italic=1)
      -C  --pane=#[,#]       number of columns, and rows
+     -1 .. -9               same as -C1 .. -C9
      -R  --row=#            number of rows
      -G  --grid=#           grid layout (e.g., 2x3)
      -P  --page=#           page height in lines
@@ -838,6 +839,11 @@ bold text, etc.).
     is preserved but pagination is handled by the pager instead, without
     the border.
     Use `--nup` to force nup's native pagination even in single column.
+
+- **-1** .. **-9**
+
+    Same as `-C1` .. `-C9`: `-2` makes 2 columns, as `pr -2` and
+    `nup -2` do.
 
 - **-R** _N_, **--row**=_N_
 

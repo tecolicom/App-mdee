@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.40";
+our $VERSION = "1.41";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.40
+Version 1.41
 
 =head1 SYNOPSIS
 
@@ -60,6 +60,7 @@ Version 1.40
     --hm --heading-markup=# enable markup in headings (all/bold/...)
          --show=#           set field visibility (e.g., italic=1)
      -C  --pane=#[,#]       number of columns, and rows
+     -1 .. -9               same as -C1 .. -C9
      -R  --row=#            number of rows
      -G  --grid=#           grid layout (e.g., 2x3)
      -P  --page=#           page height in lines
@@ -896,6 +897,11 @@ the number of columns is calculated from the output width
 is preserved but pagination is handled by the pager instead, without
 the border.
 Use C<--nup> to force nup's native pagination even in single column.
+
+=item B<-1> .. B<-9>
+
+Same as C<-C1> .. C<-C9>: C<-2> makes 2 columns, as C<pr -2> and
+C<nup -2> do.
 
 =item B<-R> I<N>, B<--row>=I<N>
 

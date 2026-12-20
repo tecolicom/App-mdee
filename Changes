@@ -2,6 +2,11 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+1.41 2026-12-20T06:57:56Z
+
+    - -1 .. -9 are the same as -C1 .. -C9 (number of columns), as in
+      nup and pr
+
 1.40 2026-12-20T05:10:40Z
 
     - When only one column fits, --lateral is turned off, as in nup

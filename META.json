@@ -4,13 +4,13 @@
       "Kazumasa Utashiro"
    ],
    "dynamic_config" : 0,
-   "generated_by" : "Minilla/v3.1.29, CPAN::Meta::Converter version 2.150013",
+   "generated_by" : "Minilla/v3.3.2",
    "license" : [
       "mit"
    ],
    "meta-spec" : {
       "url" : "http://search.cpan.org/perldoc?CPAN::Meta::Spec",
-      "version" : 2
+      "version" : "2"
    },
    "name" : "App-mdee",
    "no_index" : {
@@ -87,7 +87,7 @@
          "web" : "https://github.com/tecolicom/App-mdee"
       }
    },
-   "version" : "1.39",
+   "version" : "1.40",
    "x_contributors" : [
       "AIKAWA Shigechika <shige@aikawa.jp>",
       "Kazumasa Utashiro <kaz@utashiro.com>",

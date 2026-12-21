@@ -31,13 +31,13 @@ sub fold_width {
 subtest 'border style' => sub {
     plan skip_all => 'nup does not tell the width of a pane'
         unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
-    is fold_width('-w 80 -C2'), 33, 'heavy-box: 37 less the run-in 4';
-    is fold_width('-w 80 -C2 --bs=frame:rbc'), 34, 'frame:rbc: 38 less 4';
-    is fold_width('-w 80 -C2 --bs=c-box'), 30, 'c-box: 34 less 4';
-    is fold_width('-w 80 -C2 --bs=none'), 35, 'no border: 39 inside the margin, less 4';
+    is fold_width('-w 80 -C2'), 32, 'heavy-box: 36 less the run-in 4';
+    is fold_width('-w 80 -C2 --bs=frame:rbc'), 33, 'frame:rbc: 37 less 4';
+    is fold_width('-w 80 -C2 --bs=c-box'), 29, 'c-box: 33 less 4';
+    is fold_width('-w 80 -C2 --bs=none'), 34, 'no border: 38 inside the margin, less 4';
     is fold_width('-w 80 -C1'), 76, 'one pane without the border: 80 less 4';
-    is fold_width('-w 80 -C1 --bs=frame:rbc'), 74, 'one pane with --bs: 78 less 4';
-    is fold_width('-w 80 -C2 --runin=2'), 35, 'the run-in given';
+    is fold_width('-w 80 -C1 --bs=frame:rbc'), 73, 'one pane with --bs: 77 less 4';
+    is fold_width('-w 80 -C2 --runin=2'), 34, 'the run-in given';
 };
 
 # The settings of the user for nup do not change the geometry: NUP_OPTS
@@ -46,7 +46,7 @@ subtest 'NUP_OPTS' => sub {
     plan skip_all => 'nup does not tell the width of a pane'
         unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
     local $ENV{NUP_OPTS} = '--bs=c-box';
-    is fold_width('-w 80 -C2'), 33, 'heavy-box with NUP_OPTS';
+    is fold_width('-w 80 -C2'), 32, 'heavy-box with NUP_OPTS';
 };
 
 # In herdr, nup lays the panes out in one column more with less on the
@@ -76,10 +76,10 @@ END
         my($w) = $out =~ /fold_width=(\d+)/ or diag $out;
         $w;
     };
-    is $tty->(), 79, 'two panes in 172 columns: 83 less 4';
-    is $tty->('--runlen=0'), 83, 'without the run-in';
+    is $tty->(), 78, 'two panes in 172 columns: 82 less 4';
+    is $tty->('--runlen=0'), 82, 'without the run-in';
     local $ENV{HERDR_PANE_ID} = 'wF:p9';
-    is $tty->(), 78, 'not in the pane: 171 columns';
+    is $tty->(), 77, 'not in the pane: 171 columns';
     $ENV{HERDR_PANE_ID} = 'wF:p1';
     local $ENV{TEST_COLS} = 100;
     local $ENV{HERDR_TEST_WIDTH} = 103;

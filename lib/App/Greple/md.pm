@@ -1285,9 +1285,8 @@ sub box_lines {
     my $width = ($opt{width} || (image_object(['png'])->terminal)[0] || 80) - 2 * $margin;
     my $label = $opt{label} // '';
     my $border = $opt{border} || 'box';
-    # a space at both sides of the text, but no margin without a border
     my @border = ('--border', "--border-style=$border",
-                  '--inset=' . ($border eq 'none' ? 0 : 1));
+                  $border eq 'none' ? '--inset=0' : ());    # no border, no margin
     # what the border and the margin take, and what is left of the width
     my($span) = call_ansicolumn('', '-S', $width, @border, '--ask-geometry') =~ / span=(\d+)/;
     my $frame = $width - ($span // $width);

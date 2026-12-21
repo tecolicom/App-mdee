@@ -36,7 +36,7 @@ Version 1.41
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
      -w  --width=#          output width (default: terminal width)
-         --fold-width=#     fold width (default: pane width - 3 - run-in)
+         --fold-width=#     fold width (default: pane width - 4 - run-in)
          --runin=#          run-in width for line breaking (default: 4)
          --runout=#         run-out width for line breaking (default: 4)
          --runlen=#         set both run-in and run-out
@@ -380,7 +380,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     When folding is enabled, a table wider than the table width is fit
     into that width.  The table width is the fold width; with nup, when
     the fold width is not given, it is the fold width plus the run-in
-    width (82 for a pane of 85), because the lines of a table are
+    width (81 for a pane of 85), because the lines of a table are
     sent to nup to be kept intact, not folded (see `--intact` of
     [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn)); `--cat-v` does not do it, and
     the table width is the fold width there.  Columns that fit keep
@@ -553,7 +553,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     `--geometry` of [nup(1)](https://metacpan.org/pod/App%3A%3Anup)), less the run-in width (see
     `--runin`).  It follows the border style (`--bs`): with the default
     one, it is the pane width (output width divided by the number of
-    columns) minus 3 and the run-in width, which gives 78 when pane-width
+    columns) minus 4 and the run-in width, which gives 77 when pane-width
     is 85.
     Only effective when `--fold` is enabled.  Tables are fit into the
     same width when it is given; otherwise, with nup, into this width

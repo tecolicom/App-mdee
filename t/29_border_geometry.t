@@ -86,23 +86,6 @@ END
     is $tty->(), 96, 'one pane goes to the pager of mdee: 100 columns less 4';
 };
 
-# Without the span, the width is made from the border and the inset; an
-# older nup has the margin in left, center and right, and no inset.
-subtest 'no span' => sub {
-    my $dir = tempdir(CLEANUP => 1);
-    my $with = sub {
-	open my $fh, '>', "$dir/nup" or die;
-	print $fh "#!/bin/sh\necho 'device=tty width=80 lines=24 panes=2 top=1 bottom=1 @_'\n";
-	close $fh;
-	chmod 0755, "$dir/nup";
-	local $ENV{PATH} = "$dir:$ENV{PATH}";
-	fold_width('-w 80 -C2');
-    };
-    is $with->('left=1 center=2 right=1 inset=1,0'), 33, 'with the inset: 37 less 4';
-    is $with->('left=1 center=2 right=1 inset=1,1'), 32, 'on both sides: 36 less 4';
-    is $with->('left=2 center=3 right=1'), 33, 'older: the margin is in the border';
-};
-
 # A single pane without the border has no margin either
 subtest 'one pane' => sub {
     plan skip_all => 'nup does not tell the inset'

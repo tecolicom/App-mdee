@@ -405,8 +405,7 @@ unset _no_settings
 # nup --geometry (App::nup 2.04 or later) tells, as key=value, the kind
 # of the device and its size (device, width, lines), the number of the
 # panes (panes), and the border and the width of a pane inside it (top,
-# bottom, left, center, right, span), when ansicolumn tells them.  They
-# are put in _geom.
+# bottom, left, center, right, inset, span).  They are put in _geom.
 declare -A _geom=()
 nup_geometry() {
     local _g _kv
@@ -580,36 +579,24 @@ fi
 # write the output to PDF or to a file (see the stages below).  It has
 # nothing for the border to part, and the border is not drawn, unless
 # --bs is given.
-_single= _no_border= _border=3
+_single= _no_border=
 if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} ]] \
     && [[ ! $_paper && ! $output ]]; then
     _single=1
-    [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1 _border=0
+    [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1
     [[ $_tty_total ]] && _total=$_tty_total
 fi
 
-# The width of a pane inside the border: the span told by nup
-# --geometry, asked with the panes and the width here (the paper has
-# told it already), or, with other panes, made from the border it tells
-# as ansicolumn does; the whole width without the border, and the width
-# less 3 when nup or ansicolumn tells nothing of the border (older ones).
+# The width of a pane inside the border: the whole width without the
+# border, or the span told by nup --geometry.  It has been asked for
+# the paper or the terminal, and is asked again only when the panes or
+# the width are not those.
 pane_span() {
     local _w=${_total:-80}
     [[ $_no_border ]] && { echo $_w; return; }
-    [[ ${_geom[device]:-} ]] ||
+    (( ${_geom[panes]:-0} == _cols && ${_geom[width]:-0} == _w )) ||
         nup_geometry -w "$_w" --pane=$_cols${_rows:+,$_rows} ${lateral:+--lateral} || :
-    if [[ ${_geom[span]:-} ]] && (( _geom[panes] == _cols && _geom[width] == _w )); then
-        echo ${_geom[span]}
-    elif [[ ${_geom[center]:-} ]]; then
-        # the margin on the left and the right of the text; an older nup
-        # has it in left, center and right, and tells no inset
-        local _il=0 _ir=0
-        [[ ${_geom[inset]:-} ]] && IFS=, read -r _il _ir <<< "${_geom[inset]}"
-        local _c=$(( _geom[center] + _il + _ir ))
-        echo $(( (_w - _geom[left] - _il - _geom[right] - _ir + _c) / _cols - _c ))
-    else
-        echo $(( _w / _cols - 3 ))
-    fi
+    echo ${_geom[span]:-$(( _w / _cols - 3 ))}
 }
 
 # Fold width default: --fold-width > config default > derived from the output width.
@@ -624,7 +611,7 @@ if (( fold_width == 0 )); then
         fold_width=$(( $(pane_span) - runin ))
         _fold_derived=1
     elif (( _cols > 0 )); then
-        fold_width=$(( ${_total:-80} / _cols - _border - runin ))
+        fold_width=$(( ${_total:-80} / _cols - 3 - runin ))
         _fold_derived=1
     else
         fold_width=$(( pane_width - 3 - runin ))

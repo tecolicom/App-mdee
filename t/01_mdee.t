@@ -1080,7 +1080,7 @@ subtest q(output width option) => sub {
     my $two = `COLUMNS=300 $mdee -ddn -w 180 $test_md 2>&1`;
     like($two, qr/debug: nup .*--pane=2 -w 180 /, q(-w gives nup the pane count and the width));
     like($two, qr/fold_width=83\b/, q(fold width is derived from -w and the pane count));
-    like($two, qr/table_width=86\b/, q(table width is the fold width and the run-in width but one));
+    like($two, qr/table_width=87\b/, q(table width is the fold width and the run-in width));
     like($two, qr/image_room=4\b/, q(images are centered over the run-in width too));
 
     my $one = `COLUMNS=300 $mdee -ddn -w 100 $test_md 2>&1`;
@@ -1133,7 +1133,7 @@ subtest q(border of one pane) => sub {
     my $one = `COLUMNS=100 $mdee -n $test_md 2>&1`;
     like($one, qr/^ *\| nup .*--no-paginate .*--bs none /m, q(one pane: --bs none));
     like($one, qr/fold_width=96\b/, q(one pane: the fold width is the screen but the run-in));
-    like($one, qr/table_width=99\b/, q(one pane: the table width is the screen but one));
+    like($one, qr/table_width=100\b/, q(one pane: the table width is the screen));
     my $given = `COLUMNS=100 $mdee -n --bs round-box $test_md 2>&1`;
     like($given, qr/^ *\| nup .*--bs round-box /m, q(one pane: --bs given));
     unlike($given, qr/--bs none/, q(one pane: no none with --bs given));

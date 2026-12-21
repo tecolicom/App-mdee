@@ -622,13 +622,12 @@ fi
 # With nup, tables are kept intact: the md module joins the lines of
 # a table into one (intact=table), and ansicolumn --intact lays them
 # out without folding them (an App::ansicolumn with it).  The
-# run-in width that the fold width leaves is then free for tables,
-# but one column, so that a table does not touch the pane border.
+# run-in width that the fold width leaves is then free for tables.
 # --cat-v would show the separators, so it is not done with it.
 _intact=
 [[ $nup && $fold && $table && ! ${cat_v:-} ]] && _intact=1
 table_width=$fold_width
-[[ $_intact && $_fold_derived ]] && (( runin > 1 )) && table_width=$(( fold_width + runin - 1 ))
+[[ $_intact && $_fold_derived ]] && table_width=$(( fold_width + runin ))
 
 # Load theme files: each modifies theme_light/theme_dark/theme_cm arrays.
 # Only a name with a slash is a file: a bare name such as the default
@@ -1436,7 +1435,7 @@ Default is enabled.
 When folding is enabled, a table wider than the table width is fit
 into that width.  The table width is the fold width; with nup, when
 the fold width is not given, it is the fold width plus the run-in
-width but one (81 for a pane of 85), because the lines of a table are
+width (82 for a pane of 85), because the lines of a table are
 sent to nup to be kept intact, not folded (see C<--intact> of
 L<ansicolumn(1)|App::ansicolumn>); C<--cat-v> does not do it, and
 the table width is the fold width there.  Columns that fit keep
@@ -1617,7 +1616,7 @@ columns) minus 3 and the run-in width, which gives 78 when pane-width
 is 85.
 Only effective when C<--fold> is enabled.  Tables are fit into the
 same width when it is given; otherwise, with nup, into this width
-plus the run-in width but one (see C<--table>).
+plus the run-in width (see C<--table>).
 
 =item B<--runin>=I<N>, B<--runout>=I<N>, B<--runlen>=I<N>
 

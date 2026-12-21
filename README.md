@@ -380,7 +380,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     When folding is enabled, a table wider than the table width is fit
     into that width.  The table width is the fold width; with nup, when
     the fold width is not given, it is the fold width plus the run-in
-    width but one (81 for a pane of 85), because the lines of a table are
+    width (82 for a pane of 85), because the lines of a table are
     sent to nup to be kept intact, not folded (see `--intact` of
     [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn)); `--cat-v` does not do it, and
     the table width is the fold width there.  Columns that fit keep
@@ -557,7 +557,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     is 85.
     Only effective when `--fold` is enabled.  Tables are fit into the
     same width when it is given; otherwise, with nup, into this width
-    plus the run-in width but one (see `--table`).
+    plus the run-in width (see `--table`).
 
 - **--runin**=_N_, **--runout**=_N_, **--runlen**=_N_
 

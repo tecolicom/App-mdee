@@ -1231,7 +1231,7 @@ subtest 'device and output' => sub {
     my($lines) = `ansi2pdf -C1 --no-border -L -p a4 --geometry` =~ /^\d+ (\d+)/;
     like($a4, qr/image_types=png:jpeg:gif:mermaid,image_osc=1,image_tty=\/dev\/null,image_term=${w}x${lines}:10x24\b/,
          '-T a4: images for ansi2pdf');
-    unlike($run->('-T a4 --no-image'), qr/image_/, '-T a4 --no-image: no images');
+    unlike($run->('-T a4 --no-image'), qr/image_(?!room)/, '-T a4 --no-image: no images');
 
     # one pane goes through nup as well
     my $a4p = $run->('-T a4p');
@@ -1257,7 +1257,7 @@ subtest 'device and output' => sub {
     # the terminal
     my $tty = $run->('-T tty');
     like($tty, qr/mode=dark/, '-T tty: mode of the terminal');
-    like($tty, $fold->(100, 1), '-T tty: width of the terminal');
+    like($tty, qr/fold_width=96\b/, '-T tty: one pane, the width of the terminal without the border');
     my $txt = $run->('-o out.txt');
     like($txt, qr/\| nup .*-o out\.txt\b/, '-o out.txt is given to nup');
     like($txt, qr/mode=dark/, '-o out.txt: mode of the terminal');

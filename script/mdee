@@ -386,14 +386,44 @@ fi
 # choose it.  nup knows which it is and how many columns a sheet has
 # (-P and the rows give the lines of a sheet, which decide the font).
 : ${device:=} ${output:=}
+
+# nup is given what it needs, and the settings of the user for nup are
+# not to change it: NUP_OPTS is cleared, and nup is put in
+# GETOPTEX_NO_USER_SETTINGS so that its startup file is not read
+# (nup 2.0 and later).  Names already there are kept, and 1 or * (all
+# programs) is left as it is.  It is done before nup is asked the
+# geometry, which is to be that of the nup run below.
+unset NUP_OPTS
+_no_settings=${GETOPTEX_NO_USER_SETTINGS:-}
+case $_no_settings in
+    1|'*') ;;
+    *) [[ " ${_no_settings//,/ } " == *" nup "* ]] \
+           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }nup" ;;
+esac
+unset _no_settings
+
+# nup --geometry (App::nup 2.04 or later) tells, as key=value, the kind
+# of the device and its size (device, width, lines), the number of the
+# panes (panes), and the border and the width of a pane inside it (top,
+# bottom, left, center, right, span), when ansicolumn tells them.  They
+# are put in _geom.
+declare -A _geom=()
+nup_geometry() {
+    local _g _kv
+    _g=$(nup "${pass_nup[@]}" "$@" --geometry </dev/null) || return 1
+    _geom=()
+    for _kv in $_g; do
+        [[ $_kv == *=* ]] && _geom[${_kv%%=*}]=${_kv#*=}
+    done
+    [[ ${_geom[device]:-} ]]
+}
+
 _paper= _paper_cols= _paper_lines=
 if [[ $device || $output ]]; then
-    _geom=$(nup "${pass_nup[@]}" ${device:+-T} ${device:+"$device"} \
-                ${output:+-o} ${output:+"$output"} --geometry) &&
-        [[ $_geom =~ ^([0-9]+)\ ([0-9]+)\ (tty|pdf)$ ]] ||
-        die "failed to get the size of the device from nup (App::nup 1.13 or later is required)"
-    [[ ${BASH_REMATCH[3]} == pdf ]] &&
-        _paper=1 _paper_cols=${BASH_REMATCH[1]} _paper_lines=${BASH_REMATCH[2]}
+    nup_geometry ${device:+-T} ${device:+"$device"} ${output:+-o} ${output:+"$output"} ||
+        die "failed to get the size of the device from nup (App::nup 2.04 or later is required)"
+    [[ ${_geom[device]} == pdf ]] &&
+        _paper=1 _paper_cols=${_geom[width]} _paper_lines=${_geom[lines]}
 fi
 
 # Set mode: explicit option > light on paper > config default > terminal detection > "light"
@@ -538,15 +568,36 @@ if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} 
     [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1 _border=0
 fi
 
+# The width of a pane inside the border: the span told by nup
+# --geometry, asked with the panes and the width here (the paper has
+# told it already), or, with other panes, made from the border it tells
+# as ansicolumn does; the whole width without the border, and the width
+# less 3 when nup or ansicolumn tells nothing of the border (older ones).
+pane_span() {
+    local _w=${_total:-80}
+    [[ $_no_border ]] && { echo $_w; return; }
+    [[ ${_geom[device]:-} ]] ||
+        nup_geometry -w "$_w" --pane=$_cols${_rows:+,$_rows} ${lateral:+--lateral} || :
+    if [[ ${_geom[span]:-} ]] && (( _geom[panes] == _cols && _geom[width] == _w )); then
+        echo ${_geom[span]}
+    elif [[ ${_geom[center]:-} ]]; then
+        echo $(( (_w - _geom[left] - _geom[right] + _geom[center]) / _cols - _geom[center] ))
+    else
+        echo $(( _w / _cols - 3 ))
+    fi
+}
+
 # Fold width default: --fold-width > config default > derived from the output width.
-# Without nup the text is the whole output; with nup each pane is
-# (output width / _cols) wide, minus 3 for borders and padding (none
-# without the border) and the run-in width that ansicolumn keeps free
-# when it folds.
+# Without nup the text is the whole output; with nup each pane is as
+# wide as the pane inside the border (see pane_span), less the run-in
+# width that ansicolumn keeps free when it folds.
 _fold_derived=
 if (( fold_width == 0 )); then
     if [[ ! $nup ]] && (( width > 0 )); then
         fold_width=$width
+    elif [[ $nup ]] && (( _cols > 0 )); then
+        fold_width=$(( $(pane_span) - runin ))
+        _fold_derived=1
     elif (( _cols > 0 )); then
         fold_width=$(( ${_total:-80} / _cols - _border - runin ))
         _fold_derived=1
@@ -782,20 +833,6 @@ run_pager()  { invoke ${PAGER:-less}; }
 # Set defaults for less environment (-X is added below for images)
 export LESS="${LESS:--R}"
 export LESSANSIENDCHARS="${LESSANSIENDCHARS:-mK}"
-
-# nup is given what it needs, and the settings of the user for nup are
-# not to change it: NUP_OPTS is cleared, and nup is put in
-# GETOPTEX_NO_USER_SETTINGS so that its startup file is not read
-# (nup 2.0 and later).  Names already there are kept, and 1 or * (all
-# programs) is left as it is.
-unset NUP_OPTS
-_no_settings=${GETOPTEX_NO_USER_SETTINGS:-}
-case $_no_settings in
-    1|'*') ;;
-    *) [[ " ${_no_settings//,/ } " == *" nup "* ]] \
-           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }nup" ;;
-esac
-unset _no_settings
 
 # The fold width leaves room for the run-in width, so give nup the
 # same run-in and run-out rather than those in ~/.ansicolumnrc, and
@@ -1560,9 +1597,12 @@ the text itself is the output, so this is the fold width.
 =item B<--fold-width>=I<N>
 
 Set the fold width for text wrapping directly.  Default is the
-pane width (output width divided by the number of columns) minus
-3 for borders and padding and the run-in width (see C<--runin>),
-which gives 78 when pane-width is 85.
+width of a pane inside the border, which B<nup> tells (see
+C<--geometry> of L<nup(1)|App::nup>), less the run-in width (see
+C<--runin>).  It follows the border style (C<--bs>): with the default
+one, it is the pane width (output width divided by the number of
+columns) minus 3 and the run-in width, which gives 78 when pane-width
+is 85.
 Only effective when C<--fold> is enabled.  Tables are fit into the
 same width when it is given; otherwise, with nup, into this width
 plus the run-in width but one (see C<--table>).

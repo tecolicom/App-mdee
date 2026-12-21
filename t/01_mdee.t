@@ -1207,8 +1207,8 @@ subtest q(lateral option) => sub {
 subtest 'device and output' => sub {
     plan skip_all => 'ansi2pdf 0.1.3 is not available'
         unless (`ansi2pdf --geometry -p a4p 2>/dev/null` // '') =~ /^\d+ \d+$/;
-    plan skip_all => 'nup 1.13 is not available'
-        unless (`nup -T a4p --geometry 2>/dev/null </dev/null` // '') =~ /^\d+ \d+ pdf$/;
+    plan skip_all => 'nup 2.04 is not available'
+        unless (`NUP_OPTS= nup -T a4p --geometry 2>/dev/null </dev/null` // '') =~ /^device=pdf /;
     my $geom = sub {
         my($cols) = `ansi2pdf -C1 --no-border -L @_ --geometry` =~ /^(\d+) /;
         $cols;

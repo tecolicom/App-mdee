@@ -549,9 +549,12 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
 - **--fold-width**=_N_
 
     Set the fold width for text wrapping directly.  Default is the
-    pane width (output width divided by the number of columns) minus
-    3 for borders and padding and the run-in width (see `--runin`),
-    which gives 78 when pane-width is 85.
+    width of a pane inside the border, which **nup** tells (see
+    `--geometry` of [nup(1)](https://metacpan.org/pod/App%3A%3Anup)), less the run-in width (see
+    `--runin`).  It follows the border style (`--bs`): with the default
+    one, it is the pane width (output width divided by the number of
+    columns) minus 3 and the run-in width, which gives 78 when pane-width
+    is 85.
     Only effective when `--fold` is enabled.  Tables are fit into the
     same width when it is given; otherwise, with nup, into this width
     plus the run-in width but one (see `--table`).

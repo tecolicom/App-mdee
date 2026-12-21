@@ -30,13 +30,13 @@ sub fold_width {
 
 subtest 'border style' => sub {
     plan skip_all => 'nup does not tell the width of a pane'
-        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ / span=\d+/;
+        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
     is fold_width('-w 80 -C2'), 33, 'heavy-box: 37 less the run-in 4';
     is fold_width('-w 80 -C2 --bs=frame:rbc'), 34, 'frame:rbc: 38 less 4';
-    is fold_width('-w 80 -C2 --bs=c-box'), 29, 'c-box: 33 less 4';
-    is fold_width('-w 80 -C2 --bs=none'), 36, 'no border: 40 less 4';
+    is fold_width('-w 80 -C2 --bs=c-box'), 30, 'c-box: 34 less 4';
+    is fold_width('-w 80 -C2 --bs=none'), 35, 'no border: 39 inside the margin, less 4';
     is fold_width('-w 80 -C1'), 76, 'one pane without the border: 80 less 4';
-    is fold_width('-w 80 -C1 --bs=frame:rbc'), 75, 'one pane with --bs: 79 less 4';
+    is fold_width('-w 80 -C1 --bs=frame:rbc'), 74, 'one pane with --bs: 78 less 4';
     is fold_width('-w 80 -C2 --runin=2'), 35, 'the run-in given';
 };
 
@@ -44,7 +44,7 @@ subtest 'border style' => sub {
 # is cleared before nup is asked
 subtest 'NUP_OPTS' => sub {
     plan skip_all => 'nup does not tell the width of a pane'
-        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ / span=\d+/;
+        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
     local $ENV{NUP_OPTS} = '--bs=c-box';
     is fold_width('-w 80 -C2'), 33, 'heavy-box with NUP_OPTS';
 };
@@ -55,7 +55,7 @@ subtest 'NUP_OPTS' => sub {
 # herdr pane of 172 columns inside the border.
 subtest 'herdr' => sub {
     plan skip_all => 'nup does not tell the width of a pane'
-        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ / span=\d+/;
+        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
     plan skip_all => 'script of BSD is not available'
         unless `script -q /dev/null echo ok 2>/dev/null` =~ /ok/;
     my $dir = tempdir(CLEANUP => 1);
@@ -84,6 +84,36 @@ END
     local $ENV{TEST_COLS} = 100;
     local $ENV{HERDR_TEST_WIDTH} = 103;
     is $tty->(), 96, 'one pane goes to the pager of mdee: 100 columns less 4';
+};
+
+# Without the span, the width is made from the border and the inset; an
+# older nup has the margin in left, center and right, and no inset.
+subtest 'no span' => sub {
+    my $dir = tempdir(CLEANUP => 1);
+    my $with = sub {
+	open my $fh, '>', "$dir/nup" or die;
+	print $fh "#!/bin/sh\necho 'device=tty width=80 lines=24 panes=2 top=1 bottom=1 @_'\n";
+	close $fh;
+	chmod 0755, "$dir/nup";
+	local $ENV{PATH} = "$dir:$ENV{PATH}";
+	fold_width('-w 80 -C2');
+    };
+    is $with->('left=1 center=2 right=1 inset=1,0'), 33, 'with the inset: 37 less 4';
+    is $with->('left=1 center=2 right=1 inset=1,1'), 32, 'on both sides: 36 less 4';
+    is $with->('left=2 center=3 right=1'), 33, 'older: the margin is in the border';
+};
+
+# A single pane without the border has no margin either
+subtest 'one pane' => sub {
+    plan skip_all => 'nup does not tell the inset'
+        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ / inset=/;
+    my $dir = tempdir(CLEANUP => 1);
+    open my $fh, '>', "$dir/t.md" or die;
+    print $fh "word\n";
+    close $fh;
+    my $out = `$mdee -w 80 -C1 --no-pager $dir/t.md 2>/dev/null </dev/null`;
+    $out =~ s/\e\[[\d;]*[mK]//g;
+    like $out, qr/^word/m, 'the text is at the left edge';
 };
 
 done_testing;

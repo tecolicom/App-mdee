@@ -1288,6 +1288,7 @@ sub box_lines {
         call_ansicolumn(join('', map { "$_\n" } @$lines),
             '-C1', '-S', $w, @fold,
             '--border', '--border-style=' . ($opt{border} || 'box'),
+            ($opt{border} // '') eq 'none' ? '--inset=0' : (),  # no border, no margin
             length $label ? ('--label', "NW=$label") : ());
     };
     # Without the document mode a line is not folded: the box is

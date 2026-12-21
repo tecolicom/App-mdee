@@ -601,7 +601,12 @@ pane_span() {
     if [[ ${_geom[span]:-} ]] && (( _geom[panes] == _cols && _geom[width] == _w )); then
         echo ${_geom[span]}
     elif [[ ${_geom[center]:-} ]]; then
-        echo $(( (_w - _geom[left] - _geom[right] + _geom[center]) / _cols - _geom[center] ))
+        # the margin on the left and the right of the text; an older nup
+        # has it in left, center and right, and tells no inset
+        local _il=0 _ir=0
+        [[ ${_geom[inset]:-} ]] && IFS=, read -r _il _ir <<< "${_geom[inset]}"
+        local _c=$(( _geom[center] + _il + _ir ))
+        echo $(( (_w - _geom[left] - _il - _geom[right] - _ir + _c) / _cols - _c ))
     else
         echo $(( _w / _cols - 3 ))
     fi
@@ -840,12 +845,12 @@ run_nup() {
     fi
 }
 # --pane=1 unless -C1 has put it in pass_nup already
-# A single pane without pages has no border (see _single above)
+# A single pane without pages has no border (see _single above), and no margin
 run_column() {
-    local -a _pane=() _bs=()
+    local -a _pane=() _bs=() _inset=()
     (( pane == 0 )) && _pane=(--pane=1)
-    [[ $_no_border ]] && _bs=(--bs none)
-    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
+    [[ $_no_border ]] && _bs=(--bs none) _inset=(--inset=0)
+    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${_inset[@]+"${_inset[@]}"} ${intact_opts[@]+"${intact_opts[@]}"} --
 }
 run_cat_v()  { invoke cat-v --nl=0; }
 run_pager()  { invoke ${PAGER:-less}; }

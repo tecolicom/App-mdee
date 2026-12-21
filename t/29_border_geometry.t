@@ -49,4 +49,41 @@ subtest 'NUP_OPTS' => sub {
     is fold_width('-w 80 -C2'), 33, 'heavy-box with NUP_OPTS';
 };
 
+# In herdr, nup lays the panes out in one column more with less on the
+# alternate screen, and tells it by --geometry: the fold width follows
+# it.  On a terminal of 171 columns made by script(1) (of BSD), in a
+# herdr pane of 172 columns inside the border.
+subtest 'herdr' => sub {
+    plan skip_all => 'nup does not tell the width of a pane'
+        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ / span=\d+/;
+    plan skip_all => 'script of BSD is not available'
+        unless `script -q /dev/null echo ok 2>/dev/null` =~ /ok/;
+    my $dir = tempdir(CLEANUP => 1);
+    open my $fh, '>', "$dir/herdr" or die;
+    print $fh <<'END';
+#!/bin/sh
+echo '{"result":{"layout":{"panes":[{"pane_id":"wF:p1","rect":{"width":'${HERDR_TEST_WIDTH:-174}'}}]}}}'
+END
+    close $fh;
+    chmod 0755, "$dir/herdr";
+    local $ENV{PATH} = "$dir:$ENV{PATH}";
+    local $ENV{HERDR_PANE_ID} = 'wF:p1';
+    local $ENV{LESS} = '';
+    local $ENV{NUP_PAGER} = 'less --file-size';
+    delete local @ENV{qw(NUP_PAGE_PAGER COLUMNS)};
+    my $tty = sub {
+        my $out = `script -q /dev/null sh -c 'stty cols ${\($ENV{TEST_COLS} // 171)} rows 30; $mdee -ddn @_ $test_md 2>&1' </dev/null`;
+        my($w) = $out =~ /fold_width=(\d+)/ or diag $out;
+        $w;
+    };
+    is $tty->(), 79, 'two panes in 172 columns: 83 less 4';
+    is $tty->('--runlen=0'), 83, 'without the run-in';
+    local $ENV{HERDR_PANE_ID} = 'wF:p9';
+    is $tty->(), 78, 'not in the pane: 171 columns';
+    $ENV{HERDR_PANE_ID} = 'wF:p1';
+    local $ENV{TEST_COLS} = 100;
+    local $ENV{HERDR_TEST_WIDTH} = 103;
+    is $tty->(), 96, 'one pane goes to the pager of mdee: 100 columns less 4';
+};
+
 done_testing;

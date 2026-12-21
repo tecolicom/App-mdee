@@ -551,6 +551,25 @@ case $boundary in
     *) die "--boundary: word, space or none expected, not '$boundary'" ;;
 esac
 
+# On the terminal, nup lays the panes out in the width it tells by
+# --geometry: that of the terminal, or a column more in herdr with less
+# on the alternate screen.  The panes are then those nup makes in it,
+# unless they are given (--pane, --parallel).  A single pane, which goes
+# to the pager of mdee and not to that of nup, stays in the width of the
+# terminal (see _single below).
+_tty_total=
+if [[ $nup && -t 1 && ! $_paper && ! $output && ${_total:-} ]] && (( width == 0 )); then
+    _ask=()
+    (( pane_width != 85 )) && _ask+=("--pane-width=$pane_width")
+    { (( pane > 0 )) || [[ ${parallel:-} ]]; } && _ask+=("--pane=$_cols${_rows:+,$_rows}")
+    [[ $lateral ]] && _ask+=(--lateral)
+    if nup_geometry ${_ask[@]+"${_ask[@]}"} && (( _geom[width] != _total )); then
+        _tty_total=$_total
+        _total=${_geom[width]}
+        (( pane > 0 )) || [[ ${parallel:-} ]] || _cols=${_geom[panes]}
+    fi
+fi
+
 # --lateral: a single pane has nothing to put on the right, and goes to
 # the pager as without it (as nup -A -L does), unless --nup is given
 if [[ $lateral ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} && ! $_paper ]]; then
@@ -566,6 +585,7 @@ if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} 
     && [[ ! $_paper && ! $output ]]; then
     _single=1
     [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1 _border=0
+    [[ $_tty_total ]] && _total=$_tty_total
 fi
 
 # The width of a pane inside the border: the span told by nup

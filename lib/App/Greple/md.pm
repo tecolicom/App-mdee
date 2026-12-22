@@ -2392,14 +2392,17 @@ sub format_table {
     # The rows which find_blocks() has marked.  What is before the mark,
     # the indent, the quote markers and the list marker, is put back in
     # front of the lines, and the table has that much less of the width.
-    s{^(?<head>.*?)$ROW_MARK.*\n(?:(?<pre>.*?)\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
+    # All the lines go by the header, with spaces for a list marker, as
+    # the rows may be indented each in its own way.
+    s{^(?<head>.*?)$ROW_MARK.*\n(?:.*?\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
         # The line of the table and the number of its lines, taken
         # before any other match is made: one made below would give
         # its own ${^MATCH} and $-[0].
         my $line  = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
-        my $lines = ${^MATCH} =~ tr/\n//;
-        my($head_prefix, $prefix) = @+{qw(head pre)};
-        my $block = ${^MATCH} =~ s/^.*?$ROW_MARK//mgr =~ s/\n?\z/\n/r;
+        my($rows, $head_prefix) = (${^MATCH}, $+{head});
+        my $lines = $rows =~ tr/\n//;
+        my $prefix = $head_prefix =~ s/$SGR_SEQ(*SKIP)(*FAIL)|[^>\s]/ /gr;
+        my $block = $rows =~ s/^.*?$ROW_MARK//mgr =~ s/\n?\z/\n/r;
         # a <br> which breaks a cell (see mark_line_breaks) has the
         # color of br_mark, which the nomark theme makes empty
         $block =~ s{<br\h*/?>(?=\x{2028})}{mark_color('br', ${^MATCH})}giep
@@ -2433,7 +2436,7 @@ sub format_table {
         # config parameters; non-trim mode has a phantom first column.
         my @fit;
         if ($config->{table_width} > 0) {
-            my $room = max(map { ansi_width($_) } $head_prefix, $prefix);
+            my $room = ansi_width($prefix);
             push @fit, '-w', max($config->{table_width} - $room, 1);
         }
         if ((my $cell = $config->{table_cell}) ne '') {

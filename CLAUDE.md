@@ -170,7 +170,7 @@ The `default` associative array supports:
 | `default[base_color]` | `--base-color` | `DarkCyan` |
 | `default[lateral]` | `--lateral` | `1` |
 | `default[keep]` | `--keep` | `table=all` |
-| `default[border_style]` | `--border-style` | `frame:rbc` |
+| `default[border_style]` | `--border-style` | `frame:bc` |
 
 `default[border_style]` is the style of a border which is drawn: a single pane that goes to the pager has none with it, while `--bs` (also from the startup file) draws one there. It is put in `pass_nup` before nup is asked the geometry.
 

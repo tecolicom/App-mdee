@@ -1461,7 +1461,7 @@ This is a shell script that can set defaults and override colors
     default[refill]=none             # do not join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
-    default[border_style]=frame:rbc  # set default border style
+    default[border_style]=frame:bc   # set default border style
     default[base_color]=DarkCyan     # set default base color
 
 A value which has spaces or characters special to the shell, as `<`,
@@ -1479,7 +1479,7 @@ The `default` associative array supports the following keys:
 - `default[keep]` - Corresponds to `--keep` (e.g., `table=all`)
 - `default[pane_width]` - Corresponds to `--pane-width` (e.g., `100`)
 - `default[pane]` - Corresponds to `--pane` (e.g., `2` or `2,2`)
-- `default[border_style]` - Corresponds to `--border-style` (e.g., `frame:rbc`), but a single column has no border
+- `default[border_style]` - Corresponds to `--border-style` (e.g., `frame:bc`), but a single column has no border
 - `default[base_color]` - Corresponds to `--base-color` (e.g., `DarkCyan`)
 
 `default[lateral]` is on with any value, `1`, `0` and `no` alike,

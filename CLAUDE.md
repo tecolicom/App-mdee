@@ -40,6 +40,7 @@ mdee is a previewer for the author, not a renderer for the readers: other render
 - `t/07_fold_runin.t` - fold_runin/fold_runout reach ansifold (line width with and without run-in); fold_boundary (`rabbit-hole` broken after the hyphen with `word`, not with `space`; a wrong value is an error)
 - `t/08_refill_join.t` - `refill_block` unit tests (joining rules; no pandoc needed)
 - `t/09_refill.t` - `refill=1` through greple: joining, folding of the joined lines, tables above them, the fences of fenced containers kept on lines of their own (not in a code block), with each available parser (skipped without one)
+- `t/35_text_table.t` - the simple, multiline and grid tables of pandoc (`text_tables`): what is found and what is not (a rule, headings, code), as written with refill, `table=0`, `nomark` and `omit=escape`, one line each with `intact=table`
 - `t/34_table_find.t` - what a table is (`find_blocks`): formatted in a list, after a list marker, in a quote, without the outer pipes, with a caption of pandoc below, with the header in a container; `table=0` as written and not joined; lines without a delimiter row joined as text; indented and fenced code; colors in the file; the width with a prefix, with `intact=table` too; with each parser (`$FULL`), with and without refill
 - `t/12_widen.t` - `App::Greple::md::widen`, alone and through `--begin`
 - `t/13_begin.t` - the `--begin` option of the md module
@@ -377,7 +378,7 @@ Early-processed regions (code blocks, inline code, comments, links) are replaced
 Steps are organized into three groups:
 
 ```perl
-my @protect_steps = qw(front_matter code_blocks comments image_blocks image_links images links);
+my @protect_steps = qw(front_matter code_blocks comments text_tables escapes image_blocks image_links images links);
 my @inline_steps  = qw(inline_code horizontal_rules bold_italic bold italic strike);
 my @final_steps   = qw(definitions blockquotes items);
 ```
@@ -519,6 +520,8 @@ sub begin {
 Stage execution is controlled by config flags: `colorize` (default: 1), `table` (default: 1). Fold is not controlled in `begin()` because it operates via greple's pattern matching pipeline (`-Mtee`), not text transformation in the `begin` hook.
 
 **Recognition** is done once, by `find_blocks()`, before anything is changed (since 2.01; until then `refill_block` and `format_table` each had a pattern of their own, and a table indented by four or more in a list was joined as a paragraph). It takes the paragraphs of the parser of refill (`plain_blocks()` without a parser) and finds the tables of GFM in them: a line, a delimiter row of as many cells (`table_cells`), and the lines with pipes below, whatever the indent, in a list, after a list marker, or in a quote, with or without the outer pipes. Unlike GFM, a line without a pipe right below ends the table, as in pandoc (so that all the parsers give the same), and so does one starting with `: ` (the caption of pandoc), and a paragraph may start with a delimiter row with pipes at both ends (the header in a container of its own for each language, as in the reports of the author). SGR sequences in the file are not counted. Each row gets `row_mark(N)` (`\e[258mN\e[m`) after its prefix and pipes at both ends; `omit_escapes()`, `mark_line_breaks()` and `format_table()` go by the mark, and `table_regions()` by the lines in `@table_shift`, not by patterns. The blocks without the tables go to `refill()`. With `table=0` the rows are not marked and stay as written, and are not joined; so a line is a row to all the steps or text to all. The parser runs also without refill, only when the text has a delimiter row, or a backslash in an indented line for `omit=escape`, whose backslashes in code by indent become `$BACKSLASH` (SGR 259) here.
+
+**The other tables of pandoc** (simple, multiline, grid; 129 in the files at hand, nearly all in the annual reports of the author) are found by their lines, not by the parser, in `text_tables()`, called by `find_blocks()`; checked against `pandoc -f markdown-pipe_tables` (the same number in each of 40 files, 2026-12-22). They are shown as written, not formatted: the author aligns them, pandoc takes the columns by their place, and aligning them would cover up a mistake. Their lines are cut out of the paragraphs (`cut_lines`) and get `$TEXT_MARK` (SGR 260); the `text_tables` step after `comments` protects each line, so that no mark is hidden and the columns stay; `format_table()` (called with `table=0` too) takes the mark away, joins the lines with `intact=table` (`join_text_table`; `keep.table` as for the other tables, but `row` is as `none`), and puts them in `@table_shift`, so that they are not folded. A line wider than the pane is cut by `--intact` of ansicolumn and goes on to the next line.
 
 `format_table()` processes the marked rows of each table, takes the width of the prefix from `table_width`, and puts the prefix of the header back on each line, with spaces for a list marker (also after US and GS with `intact=table`). In outline:
 

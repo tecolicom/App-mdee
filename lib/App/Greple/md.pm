@@ -423,7 +423,8 @@ line breaks (two spaces, a backslash or C<< <br> >> at the end of a
 line) are kept, and so are the lines of display math between C<$$>
 lines, and the break before a list marker, a
 horizontal rule or a definition (C<: >).  The rows of a table are not
-joined, also with C<table=0>; other lines with pipes are text.  When folding
+joined, also with C<table=0>; other lines with pipes are text.  Nor are those of
+the simple, multiline and grid tables of pandoc, which are shown as written.  When folding
 is enabled, the joined lines are folded too.
 
 With C<refill=breaks>, every line break in a paragraph is kept, as by the
@@ -1088,6 +1089,8 @@ my $ESCAPED_PIPE = qr/\e\[257m\|\e\[m/;
 my $ROW_MARK = qr/\e\[258m(\d+)\e\[m/;
 my $SGR_SEQ = qr/\e\[[\d;:]*[mK]/;
 sub row_mark { "\e[258m$_[0]\e[m" }
+# At the start of each line of a table shown as written (SGR 260)
+my $TEXT_MARK = "\e[260m";
 # A backslash which omit_escapes() is not to take (SGR 259)
 my $BACKSLASH = "\e[259m";
 my $PIPE         = '(?<!\\\\)(?<!\e\[257m)\|';
@@ -1556,6 +1559,11 @@ my %colorize = (
         shift_refill_lines(@added);
     }),
 
+    # as written: a mark hidden would put the columns out of line
+    text_tables => Step(sub {
+        s/^\Q$TEXT_MARK\E\K(.+)/protect($1)/gme;
+    }),
+
     comments => Step(sub {
         omit_comments() if omit('comment');
         s/(^<!--(?![->])(?s:.*?)-->)/protect(md_color('comment', $1))/mge;
@@ -1796,7 +1804,7 @@ sub omit_escapes {
 #
 
 # Always before headings (protection + links)
-my @protect_steps = qw(front_matter code_blocks comments escapes image_blocks image_links images links);
+my @protect_steps = qw(front_matter code_blocks comments text_tables escapes image_blocks image_links images links);
 
 # Inline steps controlled by heading_markup
 my @inline_steps  = qw(inline_code horizontal_rules bold_italic bold italic strike);
@@ -2049,13 +2057,15 @@ sub find_blocks {
     # a line which can be a delimiter row, with colors or not
     my $table = /^(?=.*\|)(?=.*-)(?:[\h>|:-]|$SGR_SEQ)+\r?$/m && ($config->{table} || $escape);
     my $code  = $escape && /$indented/m;
-    $config->{refill} or $table or $code or return;
-    my @blocks = $config->{refill} || $config->{refill_parser} || parser()
+    my %as_is = text_tables($_);
+    $config->{refill} or $table or $code or %as_is or return;
+    my @blocks = !($config->{refill} or $table or $code) ? ()
+        : $config->{refill} || $config->{refill_parser} || parser()
         ? blocks($_, parser => $config->{refill_parser}) : plain_blocks($_);
     my @lines = split /\n/, $_, -1;
     my(@out, %text);
     my $count = 0;
-    for my $b (sort { $a->{first} <=> $b->{first} } @blocks) {
+    for my $b (sort { $a->{first} <=> $b->{first} } cut_lines(\%as_is, @blocks)) {
         $b->{type} =~ /^(?:Para|Plain|Table)$/ or next;
         my($first, $last) = @{$b}{qw(first last)};
         # libcmark runs a paragraph on past a closing "..." of front matter
@@ -2123,8 +2133,104 @@ sub find_blocks {
             }
         }
     }
+    $lines[$_-1] = $TEXT_MARK . $lines[$_-1] for keys %as_is;
     $_ = join "\n", @lines;
     @out;
+}
+
+# The other tables of pandoc, which are text in GFM: simple, multiline and
+# grid.  They are aligned by the author, and pandoc takes the columns by
+# their place, so they are shown as they are written, for a column out of
+# line to be seen.  They are found by their lines, with an indent of three
+# spaces at most:
+#
+#   simple     a line of dashes in two groups or more, below a header of
+#              one line, to an empty line; without a header, to another
+#              such line
+#   multiline  the same between two lines of dashes, with empty lines
+#              between the rows; without a header, between two lines of
+#              groups
+#   grid       lines starting with + or |, from one of +---+
+#
+# A simple table of one column is not told from a heading.  Returns a hash
+# of the line numbers.
+sub text_tables {
+    my $text = shift;
+    $text =~ /^ {0,3}(?:-{2,}\h+-{2,}|\+[-=:]+\+)/m or return ();
+    my @lines = split /\n/, $text, -1;
+    s/\h*\r?$// for @lines;
+    my $dashes = qr/^ {0,3}-{3,}$/;
+    my $groups = qr/^ {0,3}-{2,}(?:\h+-{2,})+$/;
+    my $border = qr/^ {0,3}\+(?:[-=:]+\+)+$/;
+    my(%line, $fence);
+    my $blank = sub { $_[0] < 0 or $_[0] > $#lines or $lines[$_[0]] eq '' };
+    for (my $i = $front_lines; $i < @lines; $i++) {
+        my $line = $lines[$i];
+        if (defined $fence) {
+            undef $fence if $line =~ /^ {0,3}$fence$/;
+            next;
+        }
+        if ($line =~ /^ {0,3}((`|~)\g{2}{2,})/) {
+            $fence = qr/\Q$1\E\Q$2\E*/;
+            next;
+        }
+        my($first, $last);
+        if ($line =~ $border and $blank->($i - 1)) {
+            ($first, $last) = ($i, $i);
+            $last++ while $last < $#lines and $lines[$last+1] =~ /^ {0,3}[+|]/;
+            $last > $first or next;
+        } elsif ($line =~ $groups) {
+            my $top = $i;
+            $top-- until $blank->($top - 1) or $line{$top};
+            # the line which closes it, before an empty one
+            my $close = sub {
+                my $re = shift;
+                for my $n ($i + 1 .. $#lines) {
+                    return $n if $lines[$n] =~ $re and $blank->($n + 1);
+                    # not beyond another table or a heading
+                    return if $lines[$n] =~ /^ {0,3}(?:#{1,6}\h|```|~~~)/;
+                }
+                return;
+            };
+            if ($top == $i) {
+                $first = $i;
+                $last = $close->($groups) // $close->($dashes) // next;
+            } elsif ($top < $i - 1 and $lines[$top] =~ $dashes) {
+                $first = $top;
+                $last = $close->($dashes);
+            } elsif ($top == $i - 1) {
+                $first = $top;
+            } else {
+                next;
+            }
+            if (!defined $last) {
+                $last = $i;
+                $last++ until $blank->($last + 1);
+                $last > $i or next;    # no rows
+            }
+        } else {
+            next;
+        }
+        $line{$_ + 1} = 1 for $first .. $last;
+        $i = $last;
+    }
+    %line;
+}
+
+# Blocks without the given lines
+sub cut_lines {
+    my($cut, @blocks) = @_;
+    %$cut or return @blocks;
+    map {
+        my $b = $_;
+        my @part;
+        for my $n ($b->{first} .. $b->{last}) {
+            next if $cut->{$n};
+            if (@part and $part[-1]{last} == $n - 1) { $part[-1]{last} = $n }
+            else { push @part, { %$b, first => $n, last => $n } }
+        }
+        @part;
+    } @blocks;
 }
 
 # The number of the cells of a row of a table: an escaped pipe parts none
@@ -2233,7 +2339,7 @@ my $STRING = qr{
     (?: [^\x00-\x07\x0e-\x1f\x7f-\x9f]*+ (?: \e\\ | \x9c | \a ) )?
 }x;
 my $CONTROLS = qr{
-    \e \[ (?! 25[6-9]m ) [0-9:;]* m (*SKIP)(*FAIL)
+    \e \[ (?! 2(?:5[6-9]|60)m ) [0-9:;]* m (*SKIP)(*FAIL)
   |
     $osc_re
   |
@@ -2306,9 +2412,10 @@ sub begin {
     refill(@blocks) if $config->{refill};
     mark_line_breaks() if $config->{table};
     colorize()     if $config->{colorize};
-    format_table() if $config->{table};
+    format_table();
     s/$ESCAPED_PIPE/|/g if omit('escape');
     s/\Q$BACKSLASH\E/\\/g;
+    s/\Q$TEXT_MARK\E//g;
     keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
 }
 
@@ -2381,6 +2488,46 @@ sub mark_line_breaks {
 }
 
 sub format_table {
+    # The rows which find_blocks() has marked.  What is before the mark,
+    # the indent, the quote markers and the list marker, is put back in
+    # front of the lines, and the table has that much less of the width.
+    # All the lines go by the header, with spaces for a list marker, as
+    # the rows may be indented each in its own way.
+    s{^(?:\Q$TEXT_MARK\E.*(?:\n|\z))+|^(?<head>.*?)$ROW_MARK.*\n(?:.*?\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
+        # The line of the table and the number of its lines, taken
+        # before any other match is made: one made below would give
+        # its own ${^MATCH} and $-[0].
+        my $line  = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
+        my($rows, $prefix) = (${^MATCH}, $+{head});
+        my $lines = $rows =~ tr/\n//;
+        my $table = $rows =~ s/^\Q$TEXT_MARK\E//mg
+            # shown as written, and one line too when kept intact
+            ? intact('table') ? join_text_table($rows) : $rows
+            : format_rows($rows, $prefix);
+        push @table_shift, [ $line, ($table =~ tr/\n//) - $lines, $lines ];
+        $table;
+    }mgep;
+}
+
+# The lines of a table shown as written, joined into one (intact=table):
+# by GS what is kept in one pane, as in format_rows().  The lines of a row
+# are not told, so keep.table=row is as none.
+sub join_text_table {
+    my @rows = split /\n/, shift;
+    my $keep = table_keep();
+    my $glue = $keep eq 'all' ? $#rows : 0;
+    if ($keep eq 'head') {
+        # the line between the header and the first row
+        my($rule) = grep { $rows[$_] =~ /^ *(?:-+\h+-|\+[-:]*=)/ } keys @rows;
+        $glue = min(($rule // 0) + 1, $#rows);
+    }
+    $rows[0] . join('', map { ($_ <= $glue ? $GROUP_SEP : $INTACT_SEP) . $rows[$_] } 1 .. $#rows) . "\n";
+}
+
+# The lines of a table from its marked rows, $head_prefix being what is
+# before the header
+sub format_rows {
+    my($rows, $head_prefix) = @_;
     # lattice (or pipe) has column separators.  3line and simple have
     # none and a header rule per column: 3line adds a full-width rule
     # above and below, simple the header rule below.  They are formatted
@@ -2388,129 +2535,114 @@ sub format_table {
     my $style = $config->{table_style};
     my $open = $style eq '3line' || $style eq 'simple';
     my $sep = ($config->{rule} || $open) ? "\x{2502}" : '|';  # │ or |
-
-    # The rows which find_blocks() has marked.  What is before the mark,
-    # the indent, the quote markers and the list marker, is put back in
-    # front of the lines, and the table has that much less of the width.
-    # All the lines go by the header, with spaces for a list marker, as
-    # the rows may be indented each in its own way.
-    s{^(?<head>.*?)$ROW_MARK.*\n(?:.*?\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
-        # The line of the table and the number of its lines, taken
-        # before any other match is made: one made below would give
-        # its own ${^MATCH} and $-[0].
-        my $line  = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
-        my($rows, $head_prefix) = (${^MATCH}, $+{head});
-        my $lines = $rows =~ tr/\n//;
-        my $prefix = $head_prefix =~ s/$SGR_SEQ(*SKIP)(*FAIL)|[^>\s]/ /gr;
-        my $block = $rows =~ s/^.*?$ROW_MARK//mgr =~ s/\n?\z/\n/r;
-        # a <br> which breaks a cell (see mark_line_breaks) has the
-        # color of br_mark, which the nomark theme makes empty
-        $block =~ s{<br\h*/?>(?=\x{2028})}{mark_color('br', ${^MATCH})}giep
-            if $config->{colorize};
-        my($right, $center) = parse_separator(\$block);
-        my @sep_opt;
-        # An escaped pipe (\|) is not a column separator (GFM).  It is
-        # left as written, or marked by omit_escapes().
-        if ($config->{table_trim}) {
-            # A cell has a space at its left, where the marks are put,
-            # and table_gap columns to that place of the next column:
-            # the last of them is the column separator (a space in
-            # 3line and simple).  With table_gap of 2 or more, the
-            # spaces at the right end go when the table does not fit
-            # the width with them (ansicolumn 1.70).
-            # A no-break space is not trimmed: widen puts one after a
-            # character that the terminal draws over two columns, and at
-            # the end of a cell it keeps that character off the separator.
-            my $pad = ' ' x (($config->{table_gap} || 1) - 1);
-            @sep_opt = ('-rs', "[^\\S\\x{a0}]*${PIPE}[^\\S\\x{a0}]*", "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
+    my $prefix = $head_prefix =~ s/$SGR_SEQ(*SKIP)(*FAIL)|[^>\s]/ /gr;
+    my $block = $rows =~ s/^.*?$ROW_MARK//mgr =~ s/\n?\z/\n/r;
+    # a <br> which breaks a cell (see mark_line_breaks) has the
+    # color of br_mark, which the nomark theme makes empty
+    $block =~ s{<br\h*/?>(?=\x{2028})}{mark_color('br', ${^MATCH})}giep
+        if $config->{colorize};
+    my($right, $center) = parse_separator(\$block);
+    my @sep_opt;
+    # An escaped pipe (\|) is not a column separator (GFM).  It is
+    # left as written, or marked by omit_escapes().
+    if ($config->{table_trim}) {
+        # A cell has a space at its left, where the marks are put,
+        # and table_gap columns to that place of the next column:
+        # the last of them is the column separator (a space in
+        # 3line and simple).  With table_gap of 2 or more, the
+        # spaces at the right end go when the table does not fit
+        # the width with them (ansicolumn 1.70).
+        # A no-break space is not trimmed: widen puts one after a
+        # character that the terminal draws over two columns, and at
+        # the end of a cell it keeps that character off the separator.
+        my $pad = ' ' x (($config->{table_gap} || 1) - 1);
+        @sep_opt = ('-rs', "[^\\S\\x{a0}]*${PIPE}[^\\S\\x{a0}]*", "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
+    } else {
+        $_++ for @$right, @$center;
+        @sep_opt = ('-rs', $PIPE);
+    }
+    my @align = (
+        @$right  ? ('--table-right='  . join(',', @$right))  : (),
+        @$center ? ('--table-center=' . join(',', @$center)) : (),
+    );
+    # Fit table into table_width and/or per-column widths (table_cell).
+    # table_cell entries are colon separated because comma separates
+    # config parameters; non-trim mode has a phantom first column.
+    my @fit;
+    if ($config->{table_width} > 0) {
+        my $room = ansi_width($prefix);
+        push @fit, '-w', max($config->{table_width} - $room, 1);
+    }
+    if ((my $cell = $config->{table_cell}) ne '') {
+        $cell =~ tr/:/,/;
+        $cell = "0,$cell" unless $config->{table_trim};
+        push @fit, '--cell', $cell;
+    }
+    if ((my $mark = $config->{table_wrap_mark}) ne '') {
+        push @fit, '--table-wrap-mark', $mark;
+    }
+    if ((my $mark = $config->{table_cell_mark}) ne '') {
+        # the header row and the separator row (to ansicolumn a row of
+        # "-" cells) are the two header rows and get no mark
+        push @fit, '--table-cell-mark', $mark, '--table-head', 2;
+    }
+    # How cells are wrapped is given explicitly, so that it does not
+    # change with the user's ~/.ansicolumnrc
+    my @wrap = map { "--$_=" . $config->{"table_$_"} } qw(runin runout boundary linebreak);
+    # kept intact, the lines of a row come joined by GS (see below)
+    push @wrap, '--table-group' if intact('table') and table_keep() ne 'none';
+    my $formatted = call_ansicolumn($block, @sep_opt, '-o', $sep, '-t', '--cu=1', @align, @fit, @wrap);
+    my $table = fix_separator($formatted, $sep);
+    if ($open) {
+        # blank the column separators and add the rules
+        $table =~ tr/\x{2502}\x{253C}\x{251C}\x{2524}/    /;
+        if ($style eq '3line') {
+            my($first) = $table =~ /^([^\n$GROUP_SEP]*)/;
+            my $rule = "\x{2500}" x ansi_width($first);
+            $table = "$rule\n$table$rule\n";
         } else {
-            $_++ for @$right, @$center;
-            @sep_opt = ('-rs', $PIPE);
+            my($rule) = $table =~ /^([\x{2500} ]+)$/m;
+            $table .= "$rule\n" if defined $rule;
         }
-        my @align = (
-            @$right  ? ('--table-right='  . join(',', @$right))  : (),
-            @$center ? ('--table-center=' . join(',', @$center)) : (),
-        );
-        # Fit table into table_width and/or per-column widths (table_cell).
-        # table_cell entries are colon separated because comma separates
-        # config parameters; non-trim mode has a phantom first column.
-        my @fit;
-        if ($config->{table_width} > 0) {
-            my $room = ansi_width($prefix);
-            push @fit, '-w', max($config->{table_width} - $room, 1);
+        $table =~ s{^[\x{2500} ]+$}{ ${^MATCH} =~ tr/\x{2500}/-/r }mgep unless $config->{rule};
+    }
+    # A table is kept intact: its lines joined into one by UNIT
+    # SEPARATOR, the last newline kept, for ansicolumn --intact,
+    # which lays them out without folding them.  Nothing after this
+    # takes a table by its lines but table_regions().
+    #
+    # What is kept in one pane is joined by GROUP SEPARATOR, which
+    # --intact keeps together (keep.table): with "row", the lines of
+    # a row, which come from ansicolumn so (--table-group); with
+    # "head", also the header, the rule below it and the first
+    # row, and a rule below the table (3line, simple) with the last
+    # row; with "all", the whole table; with "none", nothing.
+    my @rows = split /\n/, $table;
+    my @prefix = ($head_prefix, ($prefix) x $#rows);
+    if (intact('table')) {
+        # the rule below the header: the first rule after a line
+        # which is not one (3line has one above the header)
+        my $head;
+        for my $i (1 .. $#rows) {
+            $rows[$i] =~ /^[\x{2500}\x{253C}\x{251C}\x{2524}|\- ]+$/ or next;
+            $head = $i;
+            last;
         }
-        if ((my $cell = $config->{table_cell}) ne '') {
-            $cell =~ tr/:/,/;
-            $cell = "0,$cell" unless $config->{table_trim};
-            push @fit, '--cell', $cell;
-        }
-        if ((my $mark = $config->{table_wrap_mark}) ne '') {
-            push @fit, '--table-wrap-mark', $mark;
-        }
-        if ((my $mark = $config->{table_cell_mark}) ne '') {
-            # the header row and the separator row (to ansicolumn a row of
-            # "-" cells) are the two header rows and get no mark
-            push @fit, '--table-cell-mark', $mark, '--table-head', 2;
-        }
-        # How cells are wrapped is given explicitly, so that it does not
-        # change with the user's ~/.ansicolumnrc
-        my @wrap = map { "--$_=" . $config->{"table_$_"} } qw(runin runout boundary linebreak);
-        # kept intact, the lines of a row come joined by GS (see below)
-        push @wrap, '--table-group' if intact('table') and table_keep() ne 'none';
-        my $formatted = call_ansicolumn($block, @sep_opt, '-o', $sep, '-t', '--cu=1', @align, @fit, @wrap);
-        my $table = fix_separator($formatted, $sep);
-        if ($open) {
-            # blank the column separators and add the rules
-            $table =~ tr/\x{2502}\x{253C}\x{251C}\x{2524}/    /;
-            if ($style eq '3line') {
-                my($first) = $table =~ /^([^\n$GROUP_SEP]*)/;
-                my $rule = "\x{2500}" x ansi_width($first);
-                $table = "$rule\n$table$rule\n";
-            } else {
-                my($rule) = $table =~ /^([\x{2500} ]+)$/m;
-                $table .= "$rule\n" if defined $rule;
-            }
-            $table =~ s{^[\x{2500} ]+$}{ ${^MATCH} =~ tr/\x{2500}/-/r }mgep unless $config->{rule};
-        }
-        # A table is kept intact: its lines joined into one by UNIT
-        # SEPARATOR, the last newline kept, for ansicolumn --intact,
-        # which lays them out without folding them.  Nothing after this
-        # takes a table by its lines but table_regions().
-        #
-        # What is kept in one pane is joined by GROUP SEPARATOR, which
-        # --intact keeps together (keep.table): with "row", the lines of
-        # a row, which come from ansicolumn so (--table-group); with
-        # "head", also the header, the rule below it and the first
-        # row, and a rule below the table (3line, simple) with the last
-        # row; with "all", the whole table; with "none", nothing.
-        my @rows = split /\n/, $table;
-        my @prefix = ($head_prefix, ($prefix) x $#rows);
-        if (intact('table')) {
-            # the rule below the header: the first rule after a line
-            # which is not one (3line has one above the header)
-            my $head;
-            for my $i (1 .. $#rows) {
-                $rows[$i] =~ /^[\x{2500}\x{253C}\x{251C}\x{2524}|\- ]+$/ or next;
-                $head = $i;
-                last;
-            }
-            my $keep = table_keep();
-            my %glue = map { $_ => 1 }
-                $keep eq 'all'    ? 1 .. $#rows
-              : $keep eq 'head'   ? 1 .. min(($head // 0) + 1, $#rows)
-              : ();
-            $glue{$#rows} = 1 if $keep eq 'head' and $open and @rows > 1;
-            # a row which is wrapped has lines of its own (--table-group)
-            s/$GROUP_SEP\K/$prefix/g for @rows;
-            $table = join('', map {
-                ($_ == 0 ? '' : $glue{$_} ? $GROUP_SEP : $INTACT_SEP) . $prefix[$_] . $rows[$_]
-            } 0 .. $#rows) . "\n";
-        } else {
-            $table = join '', map { "$prefix[$_]$rows[$_]\n" } 0 .. $#rows;
-        }
-        push @table_shift, [ $line, ($table =~ tr/\n//) - $lines, $lines ];
-        $table;
-    }mgep;
+        my $keep = table_keep();
+        my %glue = map { $_ => 1 }
+            $keep eq 'all'    ? 1 .. $#rows
+          : $keep eq 'head'   ? 1 .. min(($head // 0) + 1, $#rows)
+          : ();
+        $glue{$#rows} = 1 if $keep eq 'head' and $open and @rows > 1;
+        # a row which is wrapped has lines of its own (--table-group)
+        s/$GROUP_SEP\K/$prefix/g for @rows;
+        $table = join('', map {
+            ($_ == 0 ? '' : $glue{$_} ? $GROUP_SEP : $INTACT_SEP) . $prefix[$_] . $rows[$_]
+        } 0 .. $#rows) . "\n";
+    } else {
+        $table = join '', map { "$prefix[$_]$rows[$_]\n" } 0 .. $#rows;
+    }
+    $table;
 }
 
 # What of a table kept intact is kept in one pane (keep.table): none,

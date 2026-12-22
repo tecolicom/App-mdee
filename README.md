@@ -419,6 +419,14 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     are text, and `--refill` joins them.  With `--no-table`, the rows of a
     table are shown as they are written, and are not joined.
 
+    The other tables of pandoc, `simple_tables`, `multiline_tables` and
+    `grid_tables`, are shown as they are written, with their marks (`**`
+    and the like), and are neither joined nor folded: the author aligns them,
+    pandoc takes the columns by their place, and a column out of line is a
+    mistake to be seen.  A line wider than the pane goes on to the next line,
+    as in a terminal.  They have an indent of three spaces at most, and a
+    simple table of one column is not told from a heading.
+
     When folding is enabled, a table wider than the table width is fit
     into that width.  The table width is the fold width; with nup, when
     the fold width is not given, it is the fold width plus the run-in

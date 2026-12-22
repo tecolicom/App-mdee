@@ -106,12 +106,20 @@ sub pandoc_works {
     system(q(printf "x\n" | pandoc -f gfm+sourcepos+definition_lists -t json >/dev/null 2>&1)) == 0;
 }
 
+# CommonMark has no footnotes: "[^1]:" at the start of a line, with the text
+# on the next line, is the definition of a link to it, and its lines are not
+# in a paragraph.  The "[" is replaced for cmark and mdperl, which are only
+# asked for the line numbers.
+sub hide_footnotes {
+    shift =~ s/^(?:[ ]{0,3}>[ ]?)*[ ]{0,3}\K\[(?=\^[^\]\s]+\]:)/x/mgr;
+}
+
 # CommonMark gives every node its first and last line.  Only the
 # paragraphs are needed; libcmark has no tables and no definition
 # lists, so a table and a term with its definitions are paragraphs to
 # it, which refill_block keeps apart by their lines.
 sub cmark_blocks {
-    my $text = shift;
+    my $text = hide_footnotes(shift);
     require CommonMark;
     my $doc = CommonMark->parse(string => $text, sourcepos => 1);
     my $iter = $doc->iterator;
@@ -153,7 +161,7 @@ sub mdperl_works {
 }
 
 sub mdperl_blocks {
-    my $text = shift;
+    my $text = hide_footnotes(shift);
     mdperl_works() or die "refill: Markdown::Perl is not usable\n";
     my @blocks;
     my %state;      # per parser object: first, last, and the line count so far
@@ -193,9 +201,22 @@ sub mdperl_blocks {
         }
         $fin->(@_);
     };
+    # remove_prefix_spaces of Markdown::Perl 1.14 takes four spaces too many
+    # from an indent of twelve or more (a named group repeated keeps only
+    # the last), and an indented code block in a nested list is then a
+    # paragraph.  An indent of spaces is removed here.
+    my $remove = \&Markdown::Perl::BlockParser::remove_prefix_spaces;
+    local *Markdown::Perl::BlockParser::remove_prefix_spaces = sub {
+        my($n, $line) = @_;
+        $line =~ /^([ ]+)(?!\t)(?![ ])/ or return $remove->(@_);
+        my $m = $n < length $1 ? $n : length $1;
+        substr($line, 0, $m) = '';
+        wantarray ? ($line, $m) : $line;
+    };
     # tables are left as paragraphs, as libcmark reports them, so that the
     # table-row rules of refill_block apply the same way for every parser
-    Markdown::Perl->new(mode => 'github', use_table_blocks => 0, parse_file_metadata => 'yaml')->_parse(\$text);
+    Markdown::Perl->new(mode => 'github', use_table_blocks => 0, parse_file_metadata => 'yaml',
+                        warn_for_unused_input => 0)->_parse(\$text);
     sort { $a->{first} <=> $b->{first} } @blocks;
 }
 

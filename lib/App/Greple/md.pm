@@ -1913,13 +1913,18 @@ sub refill_block {
     my $def    = qr/^\h*[:~]\h/;
     my $note   = qr/$prefix\[\^[^\]\s]+\]:/;
     my $hard   = qr/(?:(?<!\\)(?:\\\\)*\\|(?<! ) {2,})\r?$/;  # odd number of backslashes, or two spaces (the lookbehinds keep it linear)
+    # The definitions of links at the start, which libcmark and pandoc
+    # report as lines of the paragraph below them
+    my $ref = qr/$prefix\[(?!\^)[^\[\]]+\]:\h*\S+(?:\h+(?:"[^"]*"|'[^']*'|\([^()]*\)))?\h*\r?$/;
+    my $refs = 0;
+    $refs++ while $refs < @$lines and $lines->[$refs] =~ $ref;
     # which lines end with a <br>; a code span may go over lines
     my @br = map { /(?<!\\)<br\h*\/?>\h*\r?$/i ? 1 : 0 }
         split /\n/, join("\n", @$lines) =~ s{(?<!`)(`++)(?!`)(?s:.+?)(?<!`)\g{1}(?!`)}{${^MATCH} =~ tr/<>/  /r}gper, -1;
     my @out;
     for my $i (keys @$lines) {
         my $line = $lines->[$i];
-        if (!@out or $out[-1] =~ $hard or $br[$i-1] or $out[-1] =~ $row
+        if (!@out or $i <= $refs or $out[-1] =~ $hard or $br[$i-1] or $out[-1] =~ $row
             or $line =~ $marker or $line =~ $hr or $line =~ $row
             or $line =~ $def or $line =~ $note) {
             push @out, $line;

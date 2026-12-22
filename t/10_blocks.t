@@ -42,12 +42,21 @@ my @cases = (
     [ 'colons in code',       "```\n:::note\n```\n\npara\n",                 [qw(5-5/0)] ],
     [ 'colons inside a line', "a ::: b\nc\n",                               [qw(1-2/0)] ],
     [ 'colons, none open',    "text\n:::\nmore\n",                           [qw(1-3/0)] ],
+    [ 'code in a nested list', "- a\n    - b\n\n            x\n            y\n", [qw(1-1/0 2-2/0)] ],
+    [ q(math),                "a\n\$\$\nb\nc\n\$\$\nd\n",                [qw(1-1/0 6-6/0)] ],
     # an opening fence never closed is text
     [ 'no closing fence',     ":::note\nx\n\ny\n",                            [qw(1-2/0 4-4/0)] ],
     # limitation: an opening fence without its own closing fence takes the
     # next one, and the opening fence of that container is text
     [ 'closing of the next',  ":::note\nx\n\n::: en\ny\n:::\n",              [qw(2-2/0 4-5/0)] ],
 );
+
+# a footnote whose text is on the next line is not a definition of a link
+for my $parser (grep { $_ ne 'pandoc' } @parsers) {
+    local $SIG{__WARN__} = sub { fail "$parser: warning: @_" };
+    my @got = map { "$_->{first}-$_->{last}" } blocks("[^1]:\ntext\ntext\n\n[a]: x\n\n[a]: y\n", parser => $parser);
+    is("@got", '1-3', "$parser: footnote, and no warning for a link defined twice");
+}
 
 for my $parser (@parsers) {
     for my $case (@cases) {

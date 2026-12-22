@@ -38,6 +38,8 @@ my @cases = (
                               [ 'a\\<br> b' ] ],
     [ '<br> in a code span',  [ 'a `b<br>', 'c` d<br>', 'e' ], 0,
                               [ 'a `b<br> c` d<br>', 'e' ] ],
+    [ 'definitions of links', [ '[a]: http://x', '[b c]: <http://y> "t"', 'text', '[d]: more' ], 0,
+                              [ '[a]: http://x', '[b c]: <http://y> "t"', 'text [d]: more' ] ],
     [ '<br> in a quote',      [ '> a<br>', '> b', '> c' ], 1,
                               [ '> a<br>', '> b c' ] ],
     [ 'japanese',             [ '日本語の', '段落。', '続き' ], 0,

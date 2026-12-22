@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "1.42";
+our $VERSION = "2.00_00";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 1.42
+Version 2.00_00
 
 =head1 SYNOPSIS
 
@@ -30,7 +30,9 @@ Version 1.42
      -f  --filter           shortcut for --style=filter
      -p  --plain            shortcut for --style=pager
          --[no-]fold        line folding (default: on)
-         --[no-]refill      join paragraph lines (default: off)
+         --[no-]refill[=#]  join paragraph lines: commonmark, breaks,
+                            qiita, zenn or none (default: commonmark
+                            when folding is on)
      -r                     reverse the default of --refill
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
@@ -41,7 +43,8 @@ Version 1.42
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
          --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
                             heading-with=N (lines after a heading)
-                            (default: table=head,heading-with=1)
+                            item-with=N (lines after a list item)
+                            (default: table=head,heading-with=1,item-with=1)
          --cat-v            visualize whitespace via cat-v
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
@@ -103,8 +106,8 @@ mdee is a previewer for the author of a document, not a renderer for
 its readers.  The text is shown as it is written, and read as the
 renderers read it, so that what they will not show as intended is
 seen before it is published: emphasis follows the rules of
-CommonMark, the paragraphs of B<--refill> are those of a Markdown
-parser, and an image whose file is not found is marked.  Images and
+CommonMark, the lines of a paragraph found by a Markdown parser are
+joined (see B<--refill>), and an image whose file is not found is marked.  Images and
 Mermaid diagrams are shown below their lines, which stay as written.
 
 The same view is printed to PDF with C<-o file.pdf>.  See
@@ -117,12 +120,13 @@ renderer.  The idea was to show a C<.md> file as it is written, line
 for line, only made easier on the eyes with color: the Markdown is
 not interpreted or reformatted.  Some formatting has been added since
 because it made the text more readable: tables are aligned, long
-list items are folded, the default themes hide markup characters,
-and closing hashes are appended to lower-level headings.  With
-C<--refill>, the lines that a Markdown parser has found to be
-one paragraph are joined as well.  Everything else is still the
+lines are folded, the default themes hide markup characters,
+and closing hashes are appended to lower-level headings.  Since
+version 2, the lines that a Markdown parser has found to be one
+paragraph are joined as well, as the readers will see them;
+C<--no-refill> shows them line for line.  Everything else is still the
 source text.  This is why backslash escapes such as C<\*> are shown
-as written, and why C<--no-theme> gives back the original file, in
+as written, and why C<--no-theme --no-refill> gives back the original file, in
 color.
 
 For full Markdown rendering, many other viewers are available, such
@@ -359,15 +363,50 @@ Supported list markers: C<*>, C<+>, C<->, C<1.>, C<1)>, C<#.>, C<#)>.
 The C<#.> and C<#)> forms are the auto-numbered lists of Pandoc's
 Markdown.
 
-=item B<--[no-]refill> / B<-r>
+=item B<--refill>[=I<MODE>], B<--no-refill>, B<-r>
 
-Join the lines of each paragraph into one line.  Default is disabled;
-C<default[refill]=1> in the configuration file enables it.
+Join the lines of each paragraph into one line, and fold it like a list
+item when folding is enabled.  I<MODE> tells which line breaks are kept:
 
-B<-r> reverses the default of B<--refill>: it enables it when the
-default is disabled, and disables it when C<default[refill]=1> enables
-it, as for a file which is not Markdown.  B<--[no-]refill> given on
-the command line takes effect over it.
+=over 4
+
+=item C<commonmark>
+
+Only the hard line breaks: two or more spaces, a backslash or
+C<< <br> >> at the end of a line.  The others are joined, as CommonMark
+and the files on GitHub have them.  This is the mode without I<MODE>, and
+the default when folding is enabled: with the styles C<nup>, C<pager> and
+C<cat>.
+
+=item C<breaks>
+
+All of them: no lines are joined, and long lines are folded.  This is for
+the renderers which show every line break as one.
+
+=item C<qiita>, C<zenn>
+
+The same as C<breaks>, which is what Qiita and Zenn do.
+
+=item C<none>
+
+The lines are left as they are, the same as B<--no-refill>.  This is the
+default when folding is not enabled: with the styles C<filter> and
+C<raw>, and with B<--no-fold>.
+
+=back
+
+C<default[refill]> in the configuration file sets the default for all
+styles, with the name of a mode, or C<1> for C<commonmark>.  It can depend on where
+B<mdee> is run:
+
+    case $PWD in
+        */zenn*) default[refill]=zenn ;;
+    esac
+
+B<-r> reverses the default: it disables what is enabled by the default,
+as for a file which is not Markdown, and enables C<commonmark> when
+nothing is.  B<--refill> and B<--no-refill> on the command line take
+effect over it.
 
 What a paragraph is, a Markdown parser decides: a run of lines at the
 top level, in a block quote, in a list item or in a definition body.
@@ -377,8 +416,7 @@ the fences of a fenced container (C<::: note> of pandoc,
 C<:::note info> of Qiita, C<:::message alert> of Zenn), whose text
 inside is joined; a container inside another is not looked for, and
 the fences of the inner one are joined with the text of the outer
-one.  A hard line break (two or more spaces or a backslash at the end
-of a line) is kept.
+one.  Display math between C<$$> lines is left as it is, too.
 
 Lines are joined with one space, or with nothing before and after a
 fullwidth punctuation character and between two characters of a script
@@ -498,19 +536,20 @@ left out when the table does not fit the width with them.
 
 =item B<--keep> I<TYPE>=I<WHAT>[,...]
 
-Tell what of a block of the I<TYPE> is kept in one pane of nup, so
-that a pane does not end inside it.  The block goes to the next pane
-when that part does not fit in the rest of the pane.  The option can
-be repeated, and the settings can be joined by commas:
-C<--keep table=all,heading-with=3>.
+Keep a part of the text in one pane of nup.  When it does not fit in the
+rest of the pane, it goes to the next pane.  There are three types:
 
-C<table> takes these values of I<WHAT> (default: C<head>):
+=over 4
+
+=item C<table>=C<none>|C<row>|C<head>|C<all> (default: C<head>)
+
+A table, when folding and table formatting are on.
 
 =over 4
 
 =item C<none>
 
-Nothing: a pane may end between any two lines of a table.
+Nothing: a pane may end between any two lines.
 
 =item C<row>
 
@@ -524,26 +563,60 @@ C<3line> and C<simple>, the last row and the rule below it.
 
 =item C<all>
 
-The whole table.  A table longer than a pane is laid out as lines,
-and may be divided anywhere.
+The whole table.  A table longer than a pane may be divided anywhere.
 
 =back
 
-This has an effect only when tables are kept intact: with nup, when
-folding and table formatting are on, and without C<--cat-v>.
+=item C<heading-with>=I<N> (default: 1)
 
-C<heading-with> takes the number of lines of text after a heading that
-are kept in one pane with it (default: 1), or all of them when they
-are fewer, so that a heading is not left alone at the bottom of a pane.
-The first line of a paragraph which goes on in the next pane is not
-left there either, and the heading goes with it.  When a table or an
-image follows the heading, it is what is kept in one pane of it, and
-headings in a row are kept together.  An image which would fill a pane
-is made lower, for the headings before it.  C<heading-with=0> keeps
-nothing.  This has an effect with nup, and without C<--cat-v>.
+A heading and the first I<N> lines of the text after it.  C<0> keeps
+nothing.
+
+=over 4
+
+=item *
+
+Headings in a row are kept together.
+
+=item *
+
+With a table or an image after the heading, the part of it which is kept
+in one pane is kept with the heading.  An image which would fill a pane
+is made lower to leave room for the heading.
+
+=item *
+
+When the first line of a paragraph would be alone at the bottom of a
+pane, it goes to the next pane, and the heading goes with it.
+
+=back
+
+=item C<item-with>=I<N> (default: 1)
+
+A list item and the first I<N> lines of its description, as an option in
+a manual converted to Markdown.  C<0> keeps nothing.  They are these two
+forms, with an empty line between:
+
+    - item              term
+
+        description     : definition
+
+An item which is folded in lines is not kept with its description.
+
+=back
+
+The option can be repeated, and the settings can be joined by commas:
+
+    mdee --keep table=all,heading-with=3 file.md
 
 C<default[keep]> in the configuration file gives the settings of the
-types not given on the command line: C<default[keep]=table=all>.
+types not given on the command line:
+
+    default[keep]=table=all,heading-with=3
+
+This option has an effect only when the output is divided into pages: not
+in a single column which goes to the pager without pages (see C<--nup>),
+nor without nup or with C<--cat-v>.
 
 =item B<--cat-v>
 
@@ -931,6 +1004,9 @@ columns is given by C<--pane> or C<--parallel>.
 
 Set the border style.  Default is the one of L<nup(1)|App::nup>, and C<none>
 when only one column fits and the pages go to the pager.
+C<default[border_style]> in the configuration file gives the style used
+without this option; unlike the option, it does not draw the border when
+only one column fits.
 
 =item B<-->[B<no->]B<page-number>
 
@@ -1396,8 +1472,8 @@ original heading color.
 
 With C<--refill>, the added lines are not counted, so paragraphs below
 the h1 headings may not be folded properly by this module.  The text
-itself does not change.  For this reason, this theme turns off
-C<default[refill]> in the configuration file; C<--refill> given on the
+itself does not change.  For this reason, this theme turns off the
+default of C<--refill>, that of the configuration file too; C<--refill> given on the
 command line still works.
 
 =item C<widen>
@@ -1491,9 +1567,10 @@ This is a shell script that can set defaults and override colors
     default[style]=pager             # set default style
     default[width]=170               # set default output width
     default[fold_width]=80           # set default fold width
-    default[refill]=1                # join paragraph lines
+    default[refill]=none             # do not join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
+    default[border_style]=frame:rbc  # set default border style
     default[base_color]=DarkCyan     # set default base color
 
 A value which has spaces or characters special to the shell, as C<< < >>,
@@ -1513,7 +1590,7 @@ The C<default> associative array supports the following keys:
 
 =item C<default[fold_width]> - Corresponds to C<--fold-width> (e.g., C<80>)
 
-=item C<default[refill]> - Corresponds to C<--refill> (C<1> to enable)
+=item C<default[refill]> - Corresponds to C<--refill> (e.g., C<none>, C<qiita>; C<1> is C<commonmark>)
 
 =item C<default[lateral]> - Corresponds to C<--lateral> (C<1> to enable)
 
@@ -1523,12 +1600,14 @@ The C<default> associative array supports the following keys:
 
 =item C<default[pane]> - Corresponds to C<--pane> (e.g., C<2> or C<2,2>)
 
+=item C<default[border_style]> - Corresponds to C<--border-style> (e.g., C<frame:rbc>), but a single column has no border
+
 =item C<default[base_color]> - Corresponds to C<--base-color> (e.g., C<DarkCyan>)
 
 =back
 
-C<default[refill]> and C<default[lateral]> are on with any value,
-C<1>, C<0> and C<no> alike, and off when empty.
+C<default[lateral]> is on with any value, C<1>, C<0> and C<no> alike,
+and off when empty.
 
 B<Overriding theme colors>
 
@@ -1728,10 +1807,11 @@ are not supported.
 
 C<--refill> joins lines by the rules of Markdown, as the parser
 reads them.  Lines of verse, addresses or lyrics that rely on the line
-breaks without a hard line break (two spaces or a backslash at the
-end of the line) are joined as well, and so are the lines of a
-display math block between C<$$> lines.  Do not use C<--refill>
-for such documents.
+breaks without a hard line break (two spaces, a backslash or
+C<< <br> >> at the end of the line) are joined as well, as they are by
+the renderers of CommonMark.  Use C<--refill=breaks> for the renderers
+which keep the line breaks.  Display math is left as it is only between
+lines of C<$$> alone, without an empty line in it.
 
 =head2 Table Alignment
 

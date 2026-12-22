@@ -2,6 +2,39 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_00 2026-12-22T02:39:31Z
+
+    - Changes which are not compatible with 1.x:
+
+      The lines of a paragraph are joined by default (--refill), as
+      CommonMark reads them, when folding is on (the styles nup, pager and
+      cat); --no-refill, or default[refill]=none in config.sh, shows them
+      as before.  -r turns it off now, as it reverses the default
+
+      default[refill] takes the name of a mode, 1 or empty; other values
+      are errors, which turned it on before
+
+    - default[border_style] in config.sh sets the border style; a single
+      column still has no border, unlike with --bs
+
+    - A list item of one line and its description after an empty line,
+      and a term and its definition, are kept in one pane; --keep
+      item-with=N gives the number of lines (default 1), and item-with=0
+      turns it off
+
+    - --refill=MODE and default[refill]=MODE tell which line breaks in a
+      paragraph are kept: commonmark (as before, without MODE, or 1),
+      breaks (all of them, only folding long lines), qiita and zenn (the
+      same as breaks), or none
+
+    - --refill keeps the line break after a <br> at the end of a line, and
+      the lines of display math between $$ lines
+
+    - --refill with Markdown::Perl does not join the lines of code in a
+      nested list any more, nor shows its warnings; a footnote whose text
+      starts on the next line is a paragraph, and the definition of a
+      link is not joined with the text below it
+
 1.42 2026-12-21T09:47:35Z
 
     - The fold width is the width inside the border which nup tells, so

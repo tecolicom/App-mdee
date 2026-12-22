@@ -60,7 +60,7 @@
             "Getopt::Long::Bash" : "v2.0.0",
             "Markdown::Perl" : "1.14",
             "Term::ANSIColor::Concise" : "3.03",
-            "Text::ANSI::Fold" : "2.44",
+            "Text::ANSI::Fold" : "2.46",
             "Text::ANSI::Fold::Util" : "0",
             "Text::ANSI::Highlight" : "0.04",
             "Text::ANSI::Image" : "0.07",

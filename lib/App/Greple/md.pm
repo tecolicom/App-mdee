@@ -422,7 +422,8 @@ joins the lines of the original text and changes nothing else.  Hard
 line breaks (two spaces, a backslash or C<< <br> >> at the end of a
 line) are kept, and so are the lines of display math between C<$$>
 lines, and the break before a list marker, a
-horizontal rule, a table row or a definition (C<: >).  When folding
+horizontal rule or a definition (C<: >).  The rows of a table are not
+joined, also with C<table=0>; other lines with pipes are text.  When folding
 is enabled, the joined lines are folded too.
 
 With C<refill=breaks>, every line break in a paragraph is kept, as by the
@@ -761,7 +762,7 @@ it under the same terms as Perl itself.
 =cut
 
 use URI::Escape;
-use List::Util qw(min);
+use List::Util qw(min max);
 use Text::ANSI::Fold qw($csi_re $osc_re ansi_fold ansi_unfold);
 use Text::ANSI::Fold::Util qw(ansi_width);
 use Getopt::EX::Config;
@@ -1080,6 +1081,15 @@ my $PR = qr/\e\[256m(\d+)\e\[m/;       # protect restore pattern
 # (SGR 257, no color either), and the pattern of a pipe between cells
 my $PIPE_MARK    = "\e[257m|\e[m";
 my $ESCAPED_PIPE = qr/\e\[257m\|\e\[m/;
+# A row of a table to be formatted, found by find_blocks(): the mark is
+# between the indent, the quote markers and the list marker, which stay,
+# and the row, written with a pipe at each end; the number is that of the
+# table (SGR 258, no color either).
+my $ROW_MARK = qr/\e\[258m(\d+)\e\[m/;
+my $SGR_SEQ = qr/\e\[[\d;:]*[mK]/;
+sub row_mark { "\e[258m$_[0]\e[m" }
+# A backslash which omit_escapes() is not to take (SGR 259)
+my $BACKSLASH = "\e[259m";
 my $PIPE         = '(?<!\\\\)(?<!\e\[257m)\|';
 my($OS, $OE) = ("\e]8;;", "\e\\");      # OSC 8 start/end markers
 my $HEADING_MARK = "\e]2674;need\e\\";  # replaced by keep_needs()
@@ -1747,48 +1757,18 @@ my %colorize = (
     }),
 );
 
-# The backslashes of indented code, and of a fenced code block indented
-# in a list, are protected from omit_escapes().  Whether an indented line
-# is code or a paragraph of a list is told by the parser of refill; without
-# one it is taken for code, so that no backslash of code is lost.
-sub protect_indented_code {
-    my $front = shift;
-    my $indented = qr/^(?:\h*>\h?)*(?: {4}| {0,3}\t).*\\/m;
-    /$indented/m or return;
-    my %text;
-    if (parser()) {
-        for my $b (grep { $_->{type} eq 'Para' or $_->{type} eq 'Plain' }
-                   blocks($_, parser => $config->{refill_parser})) {
-            $text{$_} = 1 for $b->{first} .. $b->{last};
-        }
-    }
-    my $n = 0;
-    my $fence;
-    $_ = join '', map {
-        $n++;
-        # a fenced code block which the code_blocks step takes
-        if (defined $fence) {
-            undef $fence if /^ {0,3}$fence\h*$/;
-        } elsif (/^ {0,3}((`|~)\g{2}{2,})/) {
-            $fence = qr/\Q$1\E\Q$2\E*/;
-        } elsif ($n > $front and !$text{$n} and /$indented/) {
-            s/\\/protect("\\")/ge;
-        }
-        $_;
-    } split /(?<=\n)/, $_;
-}
-
 # The backslashes of the escapes (\*) and of the hard line breaks are
 # left out (omit=escape).  An escaped character is protected, so that no
 # other step takes it for a mark.  What is not an escape is passed over:
 # code spans, the destinations of links, HTML tags, and formulas, which
 # are full of backslashes of their own.  Code blocks and comments are
-# placeholders by now, and so are the backslashes of indented code.
+# placeholders by now, and the backslashes of indented code are not
+# there (find_blocks).
 sub omit_escapes {
     # In a table, \| is a pipe in a code span as well (GFM)
-    s{(?:^ {0,3}\|.+\|\h*\n){3,}}{
+    s{$ROW_MARK\K.*}{
         ${^MATCH} =~ s{\]\([^)\n]*\)(*SKIP)(*FAIL)|\\\|}{ protect($PIPE_MARK) }gre
-    }mgep;
+    }gep;
     # a paragraph does not go on to such a line
     my $break = qr/[ \t>]*(?:$|\#{1,6}(?:\h|$)|(?:[*+-]|\d+[.)])\h|=+\h*$|(?:[-*_]\h*){3,}$|\e\[256m)/m;
     s{
@@ -1851,7 +1831,6 @@ sub build_pipeline {
 sub colorize {
     setup_colors();
     @protected = ();
-    protect_indented_code(shift // 0) if omit('escape');
 
     for my $name (build_pipeline()) {
         my $step = $colorize{$name};
@@ -1914,34 +1893,26 @@ sub omit_comments {
     shift_refill_lines(@removed);
 }
 
-# Regions of formatted tables, used by --fold-by as --exclude so that
-# ansifold does not fold them again: three or more lines that contain a
-# column separator, in a block that has a separator row.  A line may
-# start with a border or rule character, a dash, whitespace, or one of
-# the configured marks (a wrapped first column's continuation line starts
-# with the wrap mark, and its body rows with the cell mark), so the
-# pattern is built from the config at run time rather than in __DATA__.
+# The lines of the formatted tables, which are not folded: by the lines
+# where format_table() has put them
 sub table_regions {
     my %arg = @_;
     delete $arg{&FILELABEL};
-    my $marks = join '', map { quotemeta substr $_, 0, 1 }
-        grep { length } @{$config}{qw(table_wrap_mark table_cell_mark)};
-    my $bar   = "\x{2502}|";                  # column separator  │ |
-    my $cross = "\x{253C}";                   # rule crossing     ┼
-    my $rule  = "\x{2500}\x{251C}\x{2524}";   # rule line         ─ ├ ┤
-    my $row = qr{
-        ^ [ $bar \x{251C} \x{2500} $marks \h - ]   # border, rule, mark, pad, or dash
-          [^\n]* [ $bar $cross ] [^\n]* \n         # ... with a separator somewhere
-    }xxm;
-    my $sep = qr{ (?= [^\n]* [ $cross | ] ) [ $rule $cross | - ]+ \n }xx;
-    # a table kept intact is a line with UNIT SEPARATORs, or GROUP
-    # SEPARATORs alone when it has one row, which come from nowhere else
-    # but the rows of an image: remove_controls() takes them out of the
-    # text
-    return match_regions(pattern => qr/^[^\n]*[$INTACT_SEP$GROUP_SEP][^\n]*\n/m) if intact('table');
-    # anchored at the start of a line: tried at every position, the
-    # lookahead would read each long line to its end again and again
-    match_regions(pattern => qr/ ^ (?= (?:$row)*? $sep ) (?:$row){3,} /xm);
+    @App::Greple::md::table_shift or return ();
+    my @start = (0);
+    my $pos = 0;
+    while (($pos = index($_, "\n", $pos)) >= 0) {
+        push @start, ++$pos;
+    }
+    push @start, length;
+    my($shift, @regions) = (0);
+    for my $t (@App::Greple::md::table_shift) {
+        my($line, $added, $lines) = @$t;
+        my $first = $line + $shift - 1;
+        push @regions, [ $start[$first], $start[$first + $lines + $added] // length ];
+        $shift += $added;
+    }
+    @regions;
 }
 
 #
@@ -1972,10 +1943,9 @@ sub refill_mode {
 # the start of a new line, when the line before it ends in a hard
 # break (two or more spaces, a backslash, or a <br> which is not
 # escaped nor in a code span), or when it starts with
-# a list marker, is a horizontal rule, which pandoc may report as
-# part of the paragraph (a "#." list, "Text\n***"), or when either
-# line looks like a table row: GFM does not let a table interrupt a
-# paragraph, but format_table takes three such lines as a table.
+# a list marker, or is a horizontal rule, which pandoc may report as
+# part of the paragraph (a "#." list, "Text\n***").  The rows of a
+# table do not come here: find_blocks() has taken them away.
 # From the second line on, up to $depth quote markers and the
 # indentation are removed before joining.  A CR before the line
 # break (CRLF file) goes with the line break.
@@ -1985,7 +1955,6 @@ sub refill_block {
     my $prefix = qr/^\h*(?:>\h?){0,$depth}\h*/;
     my $marker = qr/^\h*(?:[*+-]|(?:\d+|#)[.)])\h+/;
     my $hr     = qr/^ {0,3}(?:[-*_][ ]*){3,}\r?$/;
-    my $row    = qr/^ {0,3}\|.+\|\h*\r?$/;
     my $def    = qr/^\h*[:~]\h/;
     my $note   = qr/$prefix\[\^[^\]\s]+\]:/;
     my $hard   = qr/(?:(?<!\\)(?:\\\\)*\\|(?<! ) {2,})\r?$/;  # odd number of backslashes, or two spaces (the lookbehinds keep it linear)
@@ -2000,8 +1969,8 @@ sub refill_block {
     my @out;
     for my $i (keys @$lines) {
         my $line = $lines->[$i];
-        if (!@out or $i <= $refs or $out[-1] =~ $hard or $br[$i-1] or $out[-1] =~ $row
-            or $line =~ $marker or $line =~ $hr or $line =~ $row
+        if (!@out or $i <= $refs or $out[-1] =~ $hard or $br[$i-1]
+            or $line =~ $marker or $line =~ $hr
             or $line =~ $def or $line =~ $note) {
             push @out, $line;
             next;
@@ -2052,19 +2021,156 @@ sub front_matter_region {
     [ 0, $pos ];
 }
 
+# What the lines are is found once, before anything is changed, by the
+# parser of refill: the paragraphs, the tables in them, and indented
+# code.  Every step after this goes by what is found here, so that a
+# line is not a row of a table to one and text to another.
+#
+# A table is that of GFM: a line, a delimiter row (---|---) of as many
+# cells below it, and the lines with pipes below that, whatever the
+# indent, in a list or a quote, with or without the pipes at both ends.  libcmark and Markdown::Perl report it as a paragraph, or the
+# end of one.  Two things are not of GFM: a line without a pipe right
+# below ends the table, as in pandoc (GFM takes it as a row), and so does
+# one starting with a colon and a space, the caption of pandoc; and a
+# paragraph may start with the delimiter row, with pipes at both ends,
+# when the header is somewhere else (in a container of its own for each
+# language, say).  Its rows are marked for format_table(), or left as they
+# are written when tables are not formatted (table=0), and are never
+# joined.  Other lines with pipes are text.
+#
+# The backslashes of code by indent, and of a fenced code block indented
+# in a list, which are in no paragraph, are kept from omit_escapes().
+#
+# Returns the blocks, the tables taken away, for refill().
+sub find_blocks {
+    my $escape = $config->{colorize} && omit('escape');
+    my $delim = qr/\|?\h*:?-+:?\h*(?:\|\h*:?-+:?\h*)*+\|?\h*\r?$/;
+    my $indented = qr/^(?:\h*>\h?)*(?: {4}| {0,3}\t).*\\/m;
+    # a line which can be a delimiter row, with colors or not
+    my $table = /^(?=.*\|)(?=.*-)(?:[\h>|:-]|$SGR_SEQ)+\r?$/m && ($config->{table} || $escape);
+    my $code  = $escape && /$indented/m;
+    $config->{refill} or $table or $code or return;
+    my @blocks = $config->{refill} || $config->{refill_parser} || parser()
+        ? blocks($_, parser => $config->{refill_parser}) : plain_blocks($_);
+    my @lines = split /\n/, $_, -1;
+    my(@out, %text);
+    my $count = 0;
+    for my $b (sort { $a->{first} <=> $b->{first} } @blocks) {
+        $b->{type} =~ /^(?:Para|Plain|Table)$/ or next;
+        my($first, $last) = @{$b}{qw(first last)};
+        # libcmark runs a paragraph on past a closing "..." of front matter
+        $first = $front_lines + 1 if $first <= $front_lines;
+        $last = @lines if $last > @lines;
+        $text{$_} = 1 for $first .. $last;
+        my $prefix = qr/^\h*(?:>\h?){0,$b->{depth}}\h*/;
+        my $list = qr/$prefix(?:(?:[*+-]|\d+[.)]|[:~])\h+)*/;
+        # the lines without the prefix, and without colors
+        my $bare = sub { $lines[$_[0]-1] =~ s/$_[1]//r =~ s/$SGR_SEQ//gr };
+        my($head, $end);
+        for my $n ($first .. $last) {
+            my $rule = $bare->($n, $prefix);
+            $rule =~ /\|/ and $rule =~ /^$delim/ or next;
+            my $cells = table_cells($rule);
+            if ($n > $first) {
+                table_cells($bare->($n - 1, $list)) == $cells or next;
+                $head = $n - 1;
+            } else {
+                $rule =~ /^\|.*\|\h*\r?$/ and $n < $last
+                    and table_cells($bare->($n + 1, $prefix)) == $cells or next;
+                $head = $n;
+            }
+            $end = $n;
+            $end++ while $end < $last and $bare->($end + 1, $prefix) =~ /^(?!:\h).*(?<!\\)\|/;
+            for my $row ($head .. $end) {
+                my $line = \$lines[$row-1];
+                if (!$config->{table}) {
+                    # as written: a pipe without its backslash would
+                    # look like one between cells
+                    $$line =~ s/\\(?=\|)/$BACKSLASH/g if $escape;
+                    next;
+                }
+                $$line =~ ($row == $head ? $list : $prefix);
+                my($pre, $cells) = (substr($$line, 0, $+[0]), substr($$line, $+[0]));
+                # the pipes at the ends are outside of the colors
+                $cells =~ s/\h*\r?$//;
+                $cells =~ s/^((?:$SGR_SEQ)+)\|[ \t]*/|$1/;
+                $cells =~ s/[ \t]*(?<!\\)\|((?:$SGR_SEQ)+)$/$1|/;
+                $cells = "|$cells"  if $cells !~ /^\|/;
+                $cells = "$cells|"  if $cells !~ /.(?<!\\)\|$/;
+                $$line = $pre . row_mark($count) . $cells;
+            }
+            $count++;
+            last;
+        }
+        next if $b->{type} eq 'Table';
+        # the lines above the table and below it
+        for (defined $head ? ([ $first, $head - 1 ], [ $end + 1, $last ]) : [ $first, $last ]) {
+            my($from, $to) = @$_;
+            push @out, { %$b, first => $from, last => $to } if $from <= $to;
+        }
+    }
+    if ($code) {
+        my $fence;
+        for my $n ($front_lines + 1 .. @lines) {
+            my $line = \$lines[$n-1];
+            # a fenced code block which the code_blocks step takes
+            if (defined $fence) {
+                undef $fence if $$line =~ /^ {0,3}$fence\h*$/;
+            } elsif ($$line =~ /^ {0,3}((`|~)\g{2}{2,})/) {
+                $fence = qr/\Q$1\E\Q$2\E*/;
+            } elsif (!$text{$n} and $$line =~ $indented) {
+                $$line =~ s/\\/$BACKSLASH/g;
+            }
+        }
+    }
+    $_ = join "\n", @lines;
+    @out;
+}
+
+# The number of the cells of a row of a table: an escaped pipe parts none
+sub table_cells {
+    my $row = shift =~ s/^\h*\|//r =~ s/(?<!\\)\|\h*\r?$//r;
+    1 + (() = $row =~ /(?<!\\)\|/g);
+}
+
+# Without a parser, the lines between empty ones are taken as paragraphs,
+# but those of fenced code blocks and those indented by four or more
+sub plain_blocks {
+    my @lines = split /\n/, shift, -1;
+    my($fence, $first, @blocks);
+    for my $n (1 .. @lines + 1) {
+        my $line = $lines[$n-1] // '';
+        my $text = 0;
+        if (defined $fence) {
+            undef $fence if $line =~ /^ {0,3}$fence\h*$/;
+        } elsif ($line =~ /^ {0,3}((`|~)\g{2}{2,})/) {
+            $fence = qr/\Q$1\E\Q$2\E*/;
+        } else {
+            $text = $line =~ /^ {0,3}[^\s]/;
+        }
+        if ($text) {
+            $first //= $n;
+        } elsif (defined $first) {
+            push @blocks, { type => 'Para', depth => 0, first => $first, last => $n - 1 };
+            undef $first;
+        }
+    }
+    @blocks;
+}
+
 # Join the lines of every paragraph (Para) and tight list item or
 # definition (Plain) in $_, from the bottom up so that the line numbers
 # of the blocks above stay valid, and remember where the joined lines
 # are in the result.
 sub refill {
+    my @blocks = @_;
     @refill_lines = ();
     my @lines = split /\n/, $_, -1;
     my @done;
     my $limit = @lines + 1;
     my $front = $front_lines;
     for my $b (sort { $b->{first} <=> $a->{first} }
-               grep { $_->{type} eq 'Para' or $_->{type} eq 'Plain' }
-               blocks($_, parser => $config->{refill_parser})) {
+               grep { $_->{type} eq 'Para' or $_->{type} eq 'Plain' } @blocks) {
         my($first, $last) = @{$b}{qw(first last)};
         # libcmark runs a paragraph on past a closing "..."
         $first = $front + 1 if $first <= $front;
@@ -2127,7 +2233,7 @@ my $STRING = qr{
     (?: [^\x00-\x07\x0e-\x1f\x7f-\x9f]*+ (?: \e\\ | \x9c | \a ) )?
 }x;
 my $CONTROLS = qr{
-    \e \[ (?! 256m ) [0-9:;]* m (*SKIP)(*FAIL)
+    \e \[ (?! 25[6-9]m ) [0-9:;]* m (*SKIP)(*FAIL)
   |
     $osc_re
   |
@@ -2196,11 +2302,13 @@ sub begin {
         s/\A(?:\r?\n)+//;
     }
     $front_lines = do { my $f = front_matter($_); defined $f ? ($f =~ tr/\n//) + 1 : 0 };
-    refill()       if $config->{refill};
+    my @blocks = find_blocks();
+    refill(@blocks) if $config->{refill};
     mark_line_breaks() if $config->{table};
-    colorize($front_lines) if $config->{colorize};
+    colorize()     if $config->{colorize};
     format_table() if $config->{table};
     s/$ESCAPED_PIPE/|/g if omit('escape');
+    s/\Q$BACKSLASH\E/\\/g;
     keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
 }
 
@@ -2265,13 +2373,11 @@ sub keep_needs {
 # The <br> stays, as the text is shown as written.  It is done before
 # colorize(), while a code span still has its backticks: a <br> in a
 # code span, and an escaped one (\<br>), break nothing, nor does one at
-# the end of a cell, which would leave an empty line.  The lines are
-# those format_table() takes as a table; a separator left in lines it
-# does not format after all (in a code block, say) is taken out there.
+# the end of a cell, which would leave an empty line.
 sub mark_line_breaks {
-    s{(^ {0,3}\|.+\|\h*\n){3,}}{
+    s{$ROW_MARK\K.*}{
         ${^MATCH} =~ s{$CODE(*SKIP)(*FAIL)|(?<!\\)<br\h*/?>\K(?!\h*\|)}{\x{2028}}gir
-    }mgep;
+    }gep;
 }
 
 sub format_table {
@@ -2283,16 +2389,17 @@ sub format_table {
     my $open = $style eq '3line' || $style eq 'simple';
     my $sep = ($config->{rule} || $open) ? "\x{2502}" : '|';  # │ or |
 
-    # A row may have spaces after the last pipe (GFM ignores them); they
-    # are allowed in the block and removed, so that every row ends in
-    # the same column for ansicolumn.
-    s{(^ {0,3}\|.+\|\h*\n){3,}}{
+    # The rows which find_blocks() has marked.  What is before the mark,
+    # the indent, the quote markers and the list marker, is put back in
+    # front of the lines, and the table has that much less of the width.
+    s{^(?<head>.*?)$ROW_MARK.*\n(?:(?<pre>.*?)\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
         # The line of the table and the number of its lines, taken
         # before any other match is made: one made below would give
         # its own ${^MATCH} and $-[0].
         my $line  = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
         my $lines = ${^MATCH} =~ tr/\n//;
-        my $block = ${^MATCH} =~ s/\h+$//mgr;
+        my($head_prefix, $prefix) = @+{qw(head pre)};
+        my $block = ${^MATCH} =~ s/^.*?$ROW_MARK//mgr =~ s/\n?\z/\n/r;
         # a <br> which breaks a cell (see mark_line_breaks) has the
         # color of br_mark, which the nomark theme makes empty
         $block =~ s{<br\h*/?>(?=\x{2028})}{mark_color('br', ${^MATCH})}giep
@@ -2326,7 +2433,8 @@ sub format_table {
         # config parameters; non-trim mode has a phantom first column.
         my @fit;
         if ($config->{table_width} > 0) {
-            push @fit, '-w', $config->{table_width};
+            my $room = max(map { ansi_width($_) } $head_prefix, $prefix);
+            push @fit, '-w', max($config->{table_width} - $room, 1);
         }
         if ((my $cell = $config->{table_cell}) ne '') {
             $cell =~ tr/:/,/;
@@ -2372,8 +2480,9 @@ sub format_table {
         # "head", also the header, the rule below it and the first
         # row, and a rule below the table (3line, simple) with the last
         # row; with "all", the whole table; with "none", nothing.
+        my @rows = split /\n/, $table;
+        my @prefix = ($head_prefix, ($prefix) x $#rows);
         if (intact('table')) {
-            my @rows = split /\n/, $table;
             # the rule below the header: the first rule after a line
             # which is not one (3line has one above the header)
             my $head;
@@ -2388,15 +2497,17 @@ sub format_table {
               : $keep eq 'head'   ? 1 .. min(($head // 0) + 1, $#rows)
               : ();
             $glue{$#rows} = 1 if $keep eq 'head' and $open and @rows > 1;
-            $table = $rows[0] . join('', map {
-                ($glue{$_} ? $GROUP_SEP : $INTACT_SEP) . $rows[$_]
-            } 1 .. $#rows) . "\n";
+            # a row which is wrapped has lines of its own (--table-group)
+            s/$GROUP_SEP\K/$prefix/g for @rows;
+            $table = join('', map {
+                ($_ == 0 ? '' : $glue{$_} ? $GROUP_SEP : $INTACT_SEP) . $prefix[$_] . $rows[$_]
+            } 0 .. $#rows) . "\n";
+        } else {
+            $table = join '', map { "$prefix[$_]$rows[$_]\n" } 0 .. $#rows;
         }
         push @table_shift, [ $line, ($table =~ tr/\n//) - $lines, $lines ];
         $table;
     }mgep;
-    # the separators of mark_line_breaks() left out of the tables
-    s{<br\h*/?>\K\x{2028}}{}gi;
 }
 
 # What of a table kept intact is kept in one pane (keep.table): none,

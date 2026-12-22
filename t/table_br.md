@@ -9,4 +9,3 @@
 Not a table: a<br>b
 
 | two | lines<br>only |
-| --- | --- |

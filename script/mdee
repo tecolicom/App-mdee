@@ -1507,6 +1507,15 @@ C<< \<br> >>, does not.  The default theme C<nomark> hides the
 C<< <br> >>, and C<--no-theme> shows it.
 Default is enabled.
 
+A table is what GFM takes as one: a header row and a delimiter row
+(C<---|--->) of as many cells below it, with or without the pipes at both
+ends.  It can be in a list, also on the line of the list marker, or in a
+block quote, and is formatted there with the indent or the quote markers
+kept.  A line without a pipe below a table is not a row, as in pandoc,
+nor is one starting with a colon and a space, the caption.  Lines with pipes but no delimiter row
+are text, and C<--refill> joins them.  With C<--no-table>, the rows of a
+table are shown as they are written, and are not joined.
+
 When folding is enabled, a table wider than the table width is fit
 into that width.  The table width is the fold width; with nup, when
 the fold width is not given, it is the fold width plus the run-in

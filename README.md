@@ -437,6 +437,12 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     tables have an indent of three spaces at most, and a simple table of one
     column is not told from a heading.
 
+    GFM has none of these tables.  `--config pandoc_table=none`, or
+    `md_config+=(pandoc_table=none)` in `config.sh`, takes their lines as
+    Markdown, as GitHub does.  `all` is the default, and the names of the
+    types, `simple`, `multiline` and `grid`, separated by colons, take only
+    those: `pandoc_table=simple:multiline`.  Pipe tables are not affected.
+
     When folding is enabled, a table wider than the table width is fit
     into that width.  The table width is the fold width; with nup, when
     the fold width is not given, it is the fold width plus the run-in

@@ -112,6 +112,26 @@ for ([ none => 0 ], [ head => 3 ], [ all => 5 ]) {
     is(show("intact=table,keep.table=$keep", $grid) =~ tr/\x1d//, $n, "grid, keep.table=$keep");
 }
 
+# pandoc_table
+is(join(' ', map { map { $_->{type} } App::Greple::md::text_tables($_->[1]) } @table),
+   'simple simple multiline multiline grid', 'the types');
+{
+    my %is = map { $_->[0] => show('refill=1', $_->[1]) } @table;
+    my %not = map { $_->[0] => show('refill=1,pandoc_table=none', $_->[1]) } @table;
+    for (@table) {
+        my $name = $_->[0];
+        isnt($not{$name}, $is{$name}, "pandoc_table=none: $name is text");
+        my($type) = $name =~ /^(\w+)/;
+        is(show("refill=1,pandoc_table=$type", $_->[1]), $is{$name}, "pandoc_table=$type: $name");
+        my $other = join ':', grep { $_ ne $type } qw(simple multiline grid);
+        is(show("refill=1,pandoc_table=$other", $_->[1]), $not{$name}, "pandoc_table=$other: $name");
+        is(show("refill=1,pandoc_table=0", $_->[1]), $not{$name}, "pandoc_table=0: $name");
+        is(show("refill=1,pandoc_table=1", $_->[1]), $is{$name}, "pandoc_table=1: $name");
+    }
+}
+like(show('refill=1,pandoc_table=none', "a\nb\n\n| x | y |\n|---|---|\n| 1 | 2 |\n"), qr/^a b\n.*\x{253c}/ms, 'pandoc_table=none: a pipe table is a table');
+unlike(show('pandoc_table=pipe', "a\n"), qr/^a$/m, 'an unknown type is an error');
+
 # The rows of a pipe table made of the others
 sub rows {
     my($text) = @_;

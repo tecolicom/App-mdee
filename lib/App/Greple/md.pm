@@ -271,6 +271,9 @@ Available parameters:
                     or pandoc (default: the first that is there, in
                     that order)
     raw_tex         show raw TeX as it is written (default: 1)
+    pandoc_table    tables of pandoc other than pipe tables: all, none or
+                    a colon separated list of simple, multiline and grid
+                    (default: all)
     front_matter    show TOML and YAML front matter as a code block
                     and leave it alone with refill (default: 1)
     table           table formatting (default: 1)
@@ -822,6 +825,7 @@ my $config = Getopt::EX::Config->new(
     refill          => 0,        # join the lines of paragraphs: commonmark, breaks
     refill_parser   => '',       # cmark (CommonMark module), mdperl (Markdown::Perl) or pandoc; '' = whichever is there
     raw_tex         => 1,        # raw TeX is shown as it is written
+    pandoc_table    => 'all',    # tables of pandoc: all, none, or simple, multiline, grid, colon separated
     front_matter    => 1,        # front matter (+++ TOML, --- YAML) at the top is a code block
     fold_width      => 80,       # fold width
     fold_runin      => 4,        # run-in width in folded lines (ansifold default)
@@ -964,7 +968,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -973,6 +977,10 @@ sub finalize {
     for (split /:/, $config->{omit}) {
         /^(?:comment|front_matter|escape)$/
             or die "omit: comment, front_matter or escape expected: $_\n";
+    }
+    for (split /:/, $config->{pandoc_table}) {
+        /^(?:all|none|simple|multiline|grid|[01])$/
+            or die "pandoc_table: all, none, simple, multiline or grid expected: $_\n";
     }
     $config->{refill} = refill_mode($config->{refill});
     # --hm with no argument gives "": treat as "all"
@@ -2088,8 +2096,8 @@ sub find_blocks {
     my $code  = $escape && /$indented/m;
     # the simple and multiline tables are formatted, a grid table is not
     my(%as_is, @aligned);
-    for my $t (text_tables($_)) {
-        push @aligned, $t if $config->{table} and $t->{type} eq 'aligned';
+    for my $t (grep { pandoc_table($_->{type}) } text_tables($_)) {
+        push @aligned, $t if $config->{table} and $t->{type} ne 'grid';
         $as_is{$_} = 1 for $t->{first} .. $t->{last};
     }
     my %tex = $config->{raw_tex} ? raw_tex($_) : ();
@@ -2187,6 +2195,9 @@ sub find_blocks {
     @out;
 }
 
+# Whether the tables of pandoc of the TYPE are taken (pandoc_table)
+sub pandoc_table { grep { listed(pandoc_table => $_) } 'all', 1, @_ }
+
 # The other tables of pandoc, which are text in GFM: simple, multiline and
 # grid.  The first two are formatted (aligned_rows), but shown as they are
 # written with table=0; a grid table always is, for its cells may have any
@@ -2202,7 +2213,7 @@ sub find_blocks {
 #   grid       lines starting with + or |, from one of +---+
 #
 # A simple table of one column is not told from a heading.  Returns the
-# type (aligned or grid), the first and last lines, and the line of groups
+# type (simple, multiline or grid), the first and last lines, and the line of groups
 # (rule) of each.
 sub text_tables {
     my $text = shift;
@@ -2216,7 +2227,7 @@ sub text_tables {
     for (my $i = $front_lines; $i < @lines; $i++) {
         my $line = $lines[$i];
         my($first, $last);
-        my $type = 'aligned';
+        my $type;
         if ($line =~ $border and $blank->($i - 1)) {
             ($first, $last) = ($i, $i);
             $last++ while $last < $#lines and $lines[$last+1] =~ /^ {0,3}[+|]/;
@@ -2252,6 +2263,8 @@ sub text_tables {
                 $last++ until $blank->($last + 1);
                 $last > $i or next;    # no rows
             }
+            $type = $lines[$first] =~ $dashes || grep({ $blank->($_) } $first .. $last)
+                ? 'multiline' : 'simple';
         } else {
             next;
         }

@@ -1534,6 +1534,12 @@ wider than the pane goes on to the next line, as in a terminal.  These
 tables have an indent of three spaces at most, and a simple table of one
 column is not told from a heading.
 
+GFM has none of these tables.  C<--config pandoc_table=none>, or
+C<md_config+=(pandoc_table=none)> in F<config.sh>, takes their lines as
+Markdown, as GitHub does.  C<all> is the default, and the names of the
+types, C<simple>, C<multiline> and C<grid>, separated by colons, take only
+those: C<pandoc_table=simple:multiline>.  Pipe tables are not affected.
+
 When folding is enabled, a table wider than the table width is fit
 into that width.  The table width is the fold width; with nup, when
 the fold width is not given, it is the fold width plus the run-in

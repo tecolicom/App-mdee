@@ -430,8 +430,8 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     same way.  The columns are taken by the place of the dashes, and aligned
     by the place of the header over them, as pandoc does.  The lines of a
     cell of a multiline table are joined, and a backslash at the end of one
-    breaks it.  A table with a text over the border of a column is not right,
-    and is shown as it is written.  `grid_tables` are shown as they are written, with their marks
+    breaks it.  A text which goes over the start of the next dashes is cut there,
+    as by pandoc.  `grid_tables` are shown as they are written, with their marks
     (`**` and the like), and so are the others with `--no-table`; a line
     wider than the pane goes on to the next line, as in a terminal.  These
     tables have an indent of three spaces at most, and a simple table of one

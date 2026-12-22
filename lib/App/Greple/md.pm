@@ -2176,8 +2176,7 @@ sub find_blocks {
     for my $t (reverse @aligned) {
         my($first, $last) = @{$t}{qw(first last)};
         my @rows = map { row_mark($count) . $_ }
-            aligned_rows($t->{rule} - $first, map { s/^\Q$TEXT_MARK\E//r } @lines[$first-1 .. $last-1])
-            or next;
+            aligned_rows($t->{rule} - $first, map { s/^\Q$TEXT_MARK\E//r } @lines[$first-1 .. $last-1]);
         $count++;
         splice @lines, $first - 1, $last - $first + 1, @rows;
         for my $b (grep { $_->{first} > $last } @out) {
@@ -2269,9 +2268,8 @@ sub text_tables {
 # empty lines, and those of a cell are joined as the lines of a paragraph; a
 # backslash at the end of one is a line break.  The alignment comes from the
 # header, or the first row without it, as pandoc tells it: a space at its
-# left, and room at its right within the dashes.  Nothing is returned when
-# a text goes over the border of a column: the table is then shown as it is
-# written.
+# left, and room at its right within the dashes.  A text which goes over the
+# border of a column is cut there, as in pandoc, for the mistake to be seen.
 sub aligned_rows {
     my($rule, @lines) = @_;
     s/\h*\r?$// for @lines;
@@ -2282,18 +2280,13 @@ sub aligned_rows {
     }
     my $indent = $start[0];
     $start[0] = 0;
-    # When a text goes over a border, there is no space at either side of it,
-    # or a wide character is half over it and the part is not as wide.
-    my @width = map { $start[$_] - $start[$_-1] } 1 .. $#start;
+    # Cut at the places where the dashes start.  A wide character half over
+    # the border is in the column at the left, and the next column still ends
+    # at its own place (pandoc moves all the columns after it by one).
     my $fold = Text::ANSI::Fold->new(
-        width => [ @width, -1 ],
-        boundary => 'none', linebreak => 0);
-    my $valid = 1;
-    my $cut = sub {
-        my @c = $fold->text($_[0])->chops;
-        $valid = 0 if grep { "$c[$_]\n$c[$_+1]" =~ /\S\n\S/ or ansi_width($c[$_]) < $width[$_] } 0 .. $#c - 1;
-        map { $_ // '' } @c[keys @start];
-    };
+        width => [ (map { $start[$_] - $start[$_-1] } 1 .. $#start), -1 ],
+        boundary => 'none', linebreak => 0, tornwide => 'left');
+    my $cut = sub { map { $_ // '' } ($fold->text($_[0])->chops)[0 .. $#start] };
     my @head = grep { !/^\h*-+$/ } @lines[0 .. $rule - 1];
     my @body = @lines[$rule + 1 .. $#lines];
     pop @body if @body and $body[-1] =~ /^\h*-+(?:\h+-+)*$/;
@@ -2335,7 +2328,6 @@ sub aligned_rows {
         } keys @start;
         '|' . join('|', map { " $_ " } @cell) . '|';
     } @row;
-    $valid or return;
     splice @out, scalar(@head ? 1 : 0), 0, '|' . join('|', @align) . '|';
     @out;
 }

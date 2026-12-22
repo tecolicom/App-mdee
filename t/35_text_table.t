@@ -137,11 +137,11 @@ is(rows($multiline_no_header), <<'END' =~ s/\n\z//r, 'multiline without a header
 | First | Example of a row in two lines. |
 | Second | another one |
 END
-for ("a    b\n---- ----\n漢字）x\n\n", "a    b\n---- ----\nabcdefg x\n\n", "abcdef f\n---- ----\na    b\n\n",
-     "abc 漢字\n---- ----\na    b\n\n") {
-    is(rows($_), '', 'a text over a border: no rows');
-    is(show('refill=1', $_), $_, 'a text over a border: as written');
-}
+is(rows("a    b\n---- ----\n漢字）x\nabc 漢字\nabcdefg x\n漢字漢字 x\n\n"),
+   "| a | b |\n|-|-|\n| 漢字） | x |\n| abc 漢 | 字 |\n| abcde | fg x |\n| 漢字漢 | 字 x |", 'a text over a border is cut as by pandoc');
+is(rows("a    b    c    d\n---- ---- ---- ----\n漢字）abc xyz  123\n漢字 漢字）xyz 123\n漢字）漢字 xyz  123\n\n"),
+   "| a | b | c | d |\n|-|-|-|-|\n| 漢字） | abc | xyz | 123 |\n| 漢字 | 漢字） | xyz | 123 |\n| 漢字） | 漢字 | xyz | 123 |",
+   'the columns after a character over a border are cut at their own places');
 is(rows("abcd b\n---  ----\n漢字 x\n\n"), "| abcd | b |\n|-|-|\n| 漢字 | x |", 'a text wider than the dashes');
 is(rows("a    b\n---- ----\nabcde f\n\n"), "| a | b |\n|-|-|\n| abcde | f |", 'a text to the border');
 is(rows("----------\na    b\n---- -----\nx    あ\n     い\n\ny    c\\\n     d\n----------\n"),

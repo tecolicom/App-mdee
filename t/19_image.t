@@ -335,4 +335,19 @@ SKIP: {
     is(scalar(() = $out =~ /$PH/g), 4, 'GitHub URLs of the repository: 2 images of 2 cells');
 }
 
+# with the attributes of pandoc; the width in them is not taken
+{
+    my $rows = sub { my @r = mdee_out(@_) =~ /^.*$PH.*$/mg; scalar @r };
+    my $plain = $rows->("$base,$img", md('attr0.md', "![logo](a.png)\n"));
+    ok($plain > 0, 'attributes: the image without them');
+    for my $line ('![logo](a.png){width=10% #fig:x}', '![logo](a.png){#fig:x}', '[![logo](a.png){.a}](http://example.com/)',
+                  '[![logo](a.png)](http://example.com/){.b}') {
+        is($rows->("$base,$img", md('attr.md', "$line\n")), $plain, "attributes: $line");
+    }
+    is($rows->("$base,$img", md('attr.md', "![logo](a.png){x}\n")), 0, 'attributes: not {x}');
+    my $doc = md('attr.md', "![logo](a.png){#fig:x}\n");
+    like(mdee_out("$base,$img", $doc), qr/\{#fig:x\}/, 'attributes: in the line of the image');
+    unlike(mdee_out("$base,$img,omit=attribute", $doc), qr/\{#fig:x\}/, 'attributes: left out with omit=attribute');
+}
+
 done_testing;

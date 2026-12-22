@@ -240,7 +240,7 @@ C<definition_mark>.
 The following elements are always processed and cannot be disabled:
 C<comment>, C<code_block> (C<code_mark>, C<code_info>),
 C<link>, C<image>, C<image_link>, C<image_missing>, C<message>,
-C<source_note>.
+C<source_note>, C<attribute>.
 Use C<--cm LABEL=> to remove their color without disabling processing.
 
 =head1 CONFIGURATION
@@ -365,8 +365,10 @@ Available parameters:
                     colons (default: none): "comment", the HTML
                     comments that are lines of their own (and an
                     empty line after one, so that no two are left),
-                    "front_matter", and "escape", the backslash of
-                    an escape (\*) and of a hard line break
+                    "front_matter", "escape", the backslash of
+                    an escape (\*) and of a hard line break, and
+                    "attribute", the attributes of pandoc after a
+                    heading or an image ({#id .class key="value"})
     note.KIND       border style of ansicolumn for the notes of the
                     KIND, error or source, or none for no border
                     (default: note.error=shadow-box, note.source=box)
@@ -652,6 +654,7 @@ C<nomark> theme).
     LABEL          LIGHT / DARK
     message        R
     source_note    L10     L15
+    attribute      L15     L10
 
 A note is what the module tells about a part of the text, which is not
 a part of the text itself.  It is put in a box of
@@ -809,7 +812,7 @@ my @color_labels = qw(
     code_mark code_tick code_info code_block code_inline
     code_config code_template code_data
     meta_mark meta_block
-    comment link image image_link image_missing message source_note
+    comment link image image_link image_missing message source_note attribute
     h1 h2 h3 h4 h5 h6
     bold italic strike emphasis_mark
     bold_mark italic_mark strike_mark link_mark br_mark definition_mark
@@ -860,7 +863,7 @@ my $config = Getopt::EX::Config->new(
     mermaid_scale   => 0,        # scale of the diagrams (default: 1.5)
     diagram_source  => 1,        # 0: the code of a diagram drawn is not shown
     image_source    => 1,        # 0: the line of an image shown is not shown
-    omit            => '',       # what is left out of the text, colon separated (comment, front_matter)
+    omit            => '',       # what is left out of the text, colon separated (comment, front_matter, escape, attribute)
     rule            => 1,        # box-drawing characters for tables
     table_style     => 'lattice', # lattice (or pipe): column separators; 3line, simple: spaces and rules only
     table_gap       => 1,        # columns from a cell to the mark place of the next column
@@ -900,6 +903,7 @@ my %default_colors = (
     image_missing   => 'RI',
     message         => 'R',
     source_note     => q(L10),
+    attribute       => q(L15),
     h1              => 'L25D/${base};E',
     h2              => 'L25D/${base}+y20;E',
     h3              => 'L25DN/${base}+y20',
@@ -934,6 +938,7 @@ my %dark_overrides = (
     emphasis_mark   => 'L10',
     definition_mark => 'L10',
     source_note     => q(L15),
+    attribute       => q(L10),
     blockquote      => 'L10',
 );
 
@@ -975,8 +980,8 @@ sub finalize {
                        "begin=s" => \@opt_begin,
                        "show=s%" => \%show);
     for (split /:/, $config->{omit}) {
-        /^(?:comment|front_matter|escape)$/
-            or die "omit: comment, front_matter or escape expected: $_\n";
+        /^(?:comment|front_matter|escape|attribute)$/
+            or die "omit: comment, front_matter, escape or attribute expected: $_\n";
     }
     for (split /:/, $config->{pandoc_table}) {
         /^(?:all|none|simple|multiline|grid|[01])$/
@@ -1163,6 +1168,12 @@ sub osc8 {
 #
 
 my $LT = qr/(?:`[^`\n]*+`|\\.|[^`\\\n\]]++)+/;
+
+# The attributes of pandoc: {#id .class key="value"}, {-}
+my $ATTRIBUTES = do {
+    my $one = qr/(?:-|[#.][^\s{}"'=]++|[\w:.-]++=(?:"[^"\n]*+"|'[^'\n]*+'|[^\s{}"']++))/;
+    qr/\{\h*+$one(?:\h++$one)*+\h*+\}/;
+};
 
 # Code span pattern (both single and multi-backtick).
 # Captures: _bt (backtick delimiter), _content (code body).
@@ -1631,11 +1642,13 @@ my %colorize = (
         my @added;
         my $dir = image_dir();
         my $width = $config->{fold} ? $config->{fold_width} : 0;
-        # A Markdown image, alone or as a link, or an HTML <img> with
+        # A Markdown image, alone or as a link, with the attributes of
+        # pandoc (the size in them is for the paper, and is not taken),
+        # or an HTML <img> with
         # only <p>, <div>, <a> or <center> around it (README files made
         # from POD have one for the logo).
         s{^(?<line>\h*+
-            (?: \[?!\[(?:$LT)?\]\(<?(?<url>[^>)\s\n]+)>?\)(?:\]\([^)\n]*\))?
+            (?: \[?!\[(?:$LT)?\]\(<?(?<url>[^>)\s\n]+)>?\)(?:$ATTRIBUTES)?(?:\]\([^)\n]*\)(?:$ATTRIBUTES)?)?
               | (?:<(?:p|div|a|center)\b[^>\n]*>\h*)*
                 <img\b(?<attr>[^>\n]*)>
                 (?:\h*</(?:p|div|a|center)>)*
@@ -1672,6 +1685,7 @@ my %colorize = (
                 my @line;
                 if ($config->{image_source}) {
                     my($indent, $tags) = $line =~ /^(\h*)(.*?)\h*$/;
+                    $tags =~ s/\)\K$ATTRIBUTES//g if omit('attribute') and !defined $attr;
                     @line = $indent . protect(md_color('code_info', $tags));
                 }
                 my($text, $lines) = image_lines(@line, map { protect($_) } @rows);
@@ -1686,8 +1700,10 @@ my %colorize = (
     }),
 
     images => Step(sub {
-        s{$SKIP_CODE|!\[(?<text>$LT)\]\(<?(?<url>[^>)\s\n]+)>?\)}{
+        s{$SKIP_CODE|!\[(?<text>$LT)\]\(<?(?<url>[^>)\s\n]+)>?\)(?<attr>$ATTRIBUTES)?}{
+            my $attr = $+{attr};
             protect(osc8($+{url}, image_color('image', $+{url}, "!") . mark_color('link', "[") . image_color('image', $+{url}, $+{text}) . mark_color('link', "]")))
+                . (defined $attr ? attributes($attr) : '')
         }ge;
     }),
 
@@ -1715,7 +1731,7 @@ my %colorize = (
             my $hdr = '#' x $n;
             # up to 3 spaces of indentation; empty headings ("#") too (CommonMark)
             s{^( {0,3}$hdr(?:\h+.*)?)$}{
-                my $line = $1;
+                my $line = heading_attributes($1);
                 $line .= " $hdr"
                     if $hashed->{"h$n"} && $line !~ /\#$/;
                 protect(($config->{keep}{"heading-with"} ? $HEADING_MARK : '')
@@ -1905,6 +1921,20 @@ sub listed {
 
 # Whether the part ("table") is kept intact
 sub intact { listed(intact => @_) }
+
+# The attributes of pandoc after a heading or an image: {#id .class key="value"}
+# and {-}.  In the color of attribute, or left out with omit=attribute.
+sub attributes {
+    omit('attribute') ? '' : protect(md_color('attribute', $_[0]));
+}
+
+# The line of a heading with its attributes in their color
+sub heading_attributes {
+    $_[0] =~ s/(\h*+)($ATTRIBUTES)(\h*)\z/
+        my($space, $end) = ($1, $3);
+        my $attr = attributes($2);
+        $attr eq '' ? '' : "$space$attr$end"/er;
+}
 
 # Whether the part ("comment") is left out of the text (omit)
 sub omit { listed(omit => @_) }

@@ -146,6 +146,7 @@ Others are always processed for structural integrity.
               image_missing    (an image whose file is not found)
               message          (a message from a command, below its part)
               source_note      (what only the code of a diagram not shown says)
+              attribute        (attributes of pandoc after a heading or an image)
 
 Tables and list item folding are controlled by `--table` and
 `--fold` options, not by `--show`.
@@ -830,6 +831,7 @@ bold text, etc.).
         image_missing     Images whose file is not found
         message           Messages of the commands run (mmdr), not of the text
         source_note       Notes in place of the code of a diagram (diagram_source=0)
+        attribute         Attributes of pandoc after a heading or an image
         link_mark         Link/image brackets (overrides emphasis_mark)
         br_mark           <br> breaking a table cell (overrides emphasis_mark)
         blockquote        Blockquote marker (>)
@@ -865,6 +867,10 @@ bold text, etc.).
         mdee --hm all file.md              # all markup
         mdee --hm bold file.md             # bold only
         mdee --hm bold:italic file.md      # bold and italic
+
+    The attributes of pandoc after a heading or an image, such as
+    `{#id .class key="value"}`, are in the `attribute` color, and
+    `--config omit=attribute` leaves them out.
 
 - **--show**=_FIELD_\[=_VALUE_\],...
 

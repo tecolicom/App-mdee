@@ -129,10 +129,11 @@ The fold width is controlled by the C<fold_width> config parameter
 The greple command option of the same name, C<--fold> after C<-->,
 folds the same lines once without setting the config.
 
-=head2 B<--[no-]refill>
+=head2 B<--refill>[=I<MODE>], B<--no-refill>
 
 Join the lines of paragraphs into one line each (see L</Paragraph
-Refill>).  Disabled by default.
+Refill>).  I<MODE> is C<commonmark> (the default without it),
+C<breaks>, C<qiita>, C<zenn> or C<none>.  Disabled by default.
 
 =head2 B<--[no-]table>
 
@@ -264,7 +265,8 @@ Available parameters:
     fold_runout     run-out width in folded lines (default: 4)
     fold_boundary   where a folded line may be broken: word, space or
                     none (default: word)
-    refill          join the lines of paragraphs (default: 0)
+    refill          join the lines of paragraphs: commonmark (or 1),
+                    breaks (qiita, zenn) or none (or 0) (default: 0)
     refill_parser   cmark (the CommonMark module), mdperl (Markdown::Perl)
                     or pandoc (default: the first that is there, in
                     that order)
@@ -399,7 +401,7 @@ Available parameters:
 
 =head2 Paragraph Refill
 
-With C<refill=1>, the lines of every paragraph, block quote, list
+With C<refill=commonmark>, or C<refill=1>, the lines of every paragraph, block quote, list
 item and definition are joined into one line before the text is
 colorized.  Which lines belong together is decided by a Markdown
 parser (L<App::Greple::md::Blocks>): the L<CommonMark> module, an
@@ -416,9 +418,15 @@ container inside another is not looked for: the fences of the inner
 one are joined with the text of the outer one (see
 L<App::Greple::md::Blocks/LIMITATIONS>).  The module
 joins the lines of the original text and changes nothing else.  Hard
-line breaks are kept, and so is the break before a list marker, a
+line breaks (two spaces, a backslash or C<< <br> >> at the end of a
+line) are kept, and so are the lines of display math between C<$$>
+lines, and the break before a list marker, a
 horizontal rule, a table row or a definition (C<: >).  When folding
 is enabled, the joined lines are folded too.
+
+With C<refill=breaks>, every line break in a paragraph is kept, as by the
+renderers which show it as a line break, and no lines are joined: the
+lines are only folded.  C<qiita> and C<zenn> are other names of it.
 
 Front matter (see L</Front Matter>) is left as it is.
 
@@ -782,7 +790,7 @@ my $config = Getopt::EX::Config->new(
     base_color      => '',       # override base color
     colorize        => 1,        # syntax highlighting
     fold            => 0,        # text folding
-    refill          => 0,        # join the lines of paragraphs
+    refill          => 0,        # join the lines of paragraphs: commonmark, breaks
     refill_parser   => '',       # cmark (CommonMark module), mdperl (Markdown::Perl) or pandoc; '' = whichever is there
     front_matter    => 1,        # front matter (+++ TOML, --- YAML) at the top is a code block
     fold_width      => 80,       # fold width
@@ -923,7 +931,7 @@ sub finalize {
     no_user_settings(qw(ansicolumn ansifold));
     $config->deal_with($argv,
                        "mode|m=s", "base_color|B=s",
-                       "colorize!", "nofork!", "fold!", "refill!", "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
+                       "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
                        "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s",
@@ -936,6 +944,7 @@ sub finalize {
         /^(?:comment|front_matter)$/
             or die "omit: comment or front_matter expected: $_\n";
     }
+    $config->{refill} = refill_mode($config->{refill});
     # --hm with no argument gives "": treat as "all"
     my $hm = $config->{heading_markup};
     if (defined $hm && $hm eq '') {
@@ -1863,10 +1872,30 @@ sub table_regions {
 # Paragraph refill
 #
 
+# The mode of refill by its name: commonmark (1, or --refill with no
+# argument) joins the lines but at a hard break, and breaks keeps every
+# line break, as the renderers of Qiita and Zenn do
+sub refill_mode {
+    my $name = shift;
+    state $mode = {
+        ''         => 'commonmark',
+        1          => 'commonmark',
+        commonmark => 'commonmark',
+        breaks     => 'breaks',
+        qiita      => 'breaks',
+        zenn       => 'breaks',
+        0          => '',
+        none       => '',
+    };
+    $mode->{$name // 0}
+        // die "refill: commonmark, breaks, qiita, zenn or none expected: $name\n";
+}
+
 # Join the lines of one paragraph (or list item, quote, definition)
 # into a single line by ansi_unfold.  A line is left as it is, as
 # the start of a new line, when the line before it ends in a hard
-# break (two or more spaces, or a backslash), or when it starts with
+# break (two or more spaces, a backslash, or a <br> which is not
+# escaped nor in a code span), or when it starts with
 # a list marker, is a horizontal rule, which pandoc may report as
 # part of the paragraph (a "#." list, "Text\n***"), or when either
 # line looks like a table row: GFM does not let a table interrupt a
@@ -1875,7 +1904,8 @@ sub table_regions {
 # indentation are removed before joining.  A CR before the line
 # break (CRLF file) goes with the line break.
 sub refill_block {
-    my($lines, $depth) = @_;
+    my($lines, $depth, $mode) = @_;
+    return @$lines if ($mode // '') eq 'breaks';
     my $prefix = qr/^\h*(?:>\h?){0,$depth}\h*/;
     my $marker = qr/^\h*(?:[*+-]|(?:\d+|#)[.)])\h+/;
     my $hr     = qr/^ {0,3}(?:[-*_][ ]*){3,}\r?$/;
@@ -1883,9 +1913,13 @@ sub refill_block {
     my $def    = qr/^\h*[:~]\h/;
     my $note   = qr/$prefix\[\^[^\]\s]+\]:/;
     my $hard   = qr/(?:(?<!\\)(?:\\\\)*\\|(?<! ) {2,})\r?$/;  # odd number of backslashes, or two spaces (the lookbehinds keep it linear)
+    # which lines end with a <br>; a code span may go over lines
+    my @br = map { /(?<!\\)<br\h*\/?>\h*\r?$/i ? 1 : 0 }
+        split /\n/, join("\n", @$lines) =~ s{(?<!`)(`++)(?!`)(?s:.+?)(?<!`)\g{1}(?!`)}{${^MATCH} =~ tr/<>/  /r}gper, -1;
     my @out;
-    for my $line (@$lines) {
-        if (!@out or $out[-1] =~ $hard or $out[-1] =~ $row
+    for my $i (keys @$lines) {
+        my $line = $lines->[$i];
+        if (!@out or $out[-1] =~ $hard or $br[$i-1] or $out[-1] =~ $row
             or $line =~ $marker or $line =~ $hr or $line =~ $row
             or $line =~ $def or $line =~ $note) {
             push @out, $line;
@@ -1955,7 +1989,7 @@ sub refill {
         $first = $front + 1 if $first <= $front;
         next if $last < $first or $last >= $limit;
         $limit = $first;
-        my @joined = refill_block([ @lines[$first-1 .. $last-1] ], $b->{depth});
+        my @joined = refill_block([ @lines[$first-1 .. $last-1] ], $b->{depth}, $config->{refill});
         splice @lines, $first-1, $last-$first+1, @joined;
         unshift @done, [ $first, scalar @joined, $last - $first + 1 - @joined ];
     }

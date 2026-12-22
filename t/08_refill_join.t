@@ -28,6 +28,18 @@ my @cases = (
                               [ 'lit \\\\ joined' ] ],
     [ 'three backslashes end with a break', [ 'lit \\\\\\', 'kept' ], 0,
                               [ 'lit \\\\\\', 'kept' ] ],
+    [ 'hard break (<br>)',    [ 'a<br>', 'b<br/>', 'c<BR />  ', 'd', 'e' ], 0,
+                              [ 'a<br>', 'b<br/>', 'c<BR />  ', 'd e' ] ],
+    [ '<br> with CR',         [ "a<br>\r", 'b' ], 0,
+                              [ "a<br>\r", 'b' ] ],
+    [ '<br> inside the line', [ 'a<br>b', 'c' ], 0,
+                              [ 'a<br>b c' ] ],
+    [ 'escaped <br>',         [ 'a\\<br>', 'b' ], 0,
+                              [ 'a\\<br> b' ] ],
+    [ '<br> in a code span',  [ 'a `b<br>', 'c` d<br>', 'e' ], 0,
+                              [ 'a `b<br> c` d<br>', 'e' ] ],
+    [ '<br> in a quote',      [ '> a<br>', '> b', '> c' ], 1,
+                              [ '> a<br>', '> b c' ] ],
     [ 'japanese',             [ '日本語の', '段落。', '続き' ], 0,
                               [ '日本語の段落。続き' ] ],
     [ 'english and japanese', [ 'English and', '日本語' ], 0,
@@ -81,5 +93,11 @@ for my $case (@cases) {
     my @got = refill_block([ @$lines ], $depth);
     is_deeply(\@got, $want, $name);
 }
+
+is_deeply([ refill_block([ '> a', '> b  ', 'c' ], 1, 'breaks') ], [ '> a', '> b  ', 'c' ], 'breaks: every line is kept');
+is(App::Greple::md::refill_mode($_->[0]), $_->[1], "mode '" . ($_->[0] // 'undef') . "'")
+    for [ undef, '' ], [ 0, '' ], [ 'none', '' ], [ '', 'commonmark' ], [ 1, 'commonmark' ],
+	[ 'commonmark', 'commonmark' ], [ 'breaks', 'breaks' ], [ 'qiita', 'breaks' ], [ 'zenn', 'breaks' ];
+ok(!eval { App::Greple::md::refill_mode('all'); 1 }, 'an unknown mode is an error');
 
 done_testing;

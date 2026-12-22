@@ -964,9 +964,9 @@ subtest q(image option) => sub {
 # Test: output width option (-w) and --fold-width
 subtest q(refill option) => sub {
     my $out = `COLUMNS=200 $mdee -n --refill $test_md 2>&1`;
-    like($out, qr/^greple .*refill=1/m, q(--refill passes refill=1 to the md module));
+    like($out, qr/^greple .*refill=commonmark/m, q(--refill passes refill=commonmark to the md module));
     $out = `COLUMNS=200 $mdee -n -r $test_md 2>&1`;
-    like($out, qr/^greple .*refill=1/m, q(-r turns refill on by default));
+    like($out, qr/^greple .*refill=commonmark/m, q(-r turns refill on by default));
     $out = `COLUMNS=200 $mdee -n -rr $test_md 2>&1`;
     unlike($out, qr/refill=/, q(-r twice gives the default back));
     $out = `COLUMNS=200 $mdee -n $test_md 2>&1`;
@@ -1002,7 +1002,7 @@ subtest q(refill option) => sub {
     print $fh "default[refill]=1\n";
     close $fh;
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n $test_md 2>&1`;
-    like($out, qr/^greple .*refill=1/m, q(default[refill]=1 turns refill on));
+    like($out, qr/^greple .*refill=commonmark/m, q(default[refill]=1 turns refill on));
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n --no-refill $test_md 2>&1`;
     unlike($out, qr/refill=/, q(--no-refill overrides default[refill]));
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n -r $test_md 2>&1`;
@@ -1020,7 +1020,7 @@ subtest q(refill option) => sub {
 	    my $on = $given ? $given eq '--refill' : (() = $seq =~ /(?<!-)-r\b/g) % 2 ? !$default : $default;
 	    $out = `XDG_CONFIG_HOME=$env{XDG_CONFIG_HOME} COLUMNS=200 $mdee -n $seq $test_md 2>&1`;
 	    my $name = "default $default, $seq: " . ($on ? 'on' : 'off');
-	    $on ? like($out, qr/^greple .*refill=1/m, $name) : unlike($out, qr/refill=/, $name);
+	    $on ? like($out, qr/^greple .*refill=commonmark/m, $name) : unlike($out, qr/refill=/, $name);
 	}
     }
     open $fh, q(>), "$tmpdir/mdee/config.sh" or die;
@@ -1030,7 +1030,27 @@ subtest q(refill option) => sub {
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n $test_md 2>&1`;
     unlike($out, qr/refill=/, q(default[refill]= leaves refill off));
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n -r $test_md 2>&1`;
-    like($out, qr/^greple .*refill=1/m, q(-r turns default[refill]= on));
+    like($out, qr/^greple .*refill=commonmark/m, q(-r turns default[refill]= on));
+
+    # the modes
+    my $mode = sub {
+	my($default, $opt) = @_;
+	open my $fh, q(>), "$tmpdir/mdee/config.sh" or die;
+	print $fh "default[refill]=$default\n";
+	close $fh;
+	my $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n $opt $test_md 2>&1`;
+	$out =~ /--refill: (.*)/ ? "error: $1" : $out =~ /[(,]refill=(\w+)/ ? $1 : '';
+    };
+    for ([ '', '--refill=commonmark', 'commonmark' ], [ '', '--refill=breaks', 'breaks' ],
+	 [ '', '--refill=qiita', 'qiita' ], [ '', '--refill=zenn', 'zenn' ],
+	 [ 'qiita', '', 'qiita' ], [ 'qiita', '--refill', 'commonmark' ], [ 'none', '', '' ],
+	 [ 'qiita', '--refill=none', '' ], [ 'qiita', '--no-refill', '' ],
+	 [ 'qiita', '-r', '' ], [ 'none', '-r', 'commonmark' ], [ 'none', '-r --refill=zenn', 'zenn' ]) {
+	my($default, $opt, $expected) = @$_;
+	is($mode->($default, $opt), $expected, "default[refill]=$default, $opt: '$expected'");
+    }
+    like($mode->('', '--refill=all'), qr/^error: .*not 'all'/, q(--refill=all is an error));
+    like($mode->('xxx', ''), qr/^error: .*not 'xxx'/, q(default[refill]=xxx is an error));
 
     # fatchap adds lines, which puts the folding of refill off, so it
     # turns off the default but not the option
@@ -1040,11 +1060,11 @@ subtest q(refill option) => sub {
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n -t fatchap $test_md 2>&1`;
     unlike($out, qr/refill=/, q(fatchap turns off default[refill]));
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n -t fatchap -r $test_md 2>&1`;
-    like($out, qr/^greple .*refill=1/m, q(-r turns refill on with fatchap, which turns the default off));
+    like($out, qr/^greple .*refill=commonmark/m, q(-r turns refill on with fatchap, which turns the default off));
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n -t fatchap --no-refill $test_md 2>&1`;
     unlike($out, qr/refill=/, q(--no-refill works with fatchap));
     $out = `XDG_CONFIG_HOME=$tmpdir COLUMNS=200 $mdee -n -t warm $test_md 2>&1`;
-    like($out, qr/^greple .*refill=1/m, q(other themes leave default[refill]));
+    like($out, qr/^greple .*refill=commonmark/m, q(other themes leave default[refill]));
 };
 
 subtest q(pane option with rows) => sub {

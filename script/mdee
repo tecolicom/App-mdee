@@ -39,7 +39,8 @@ Version 1.42
      -f  --filter           shortcut for --style=filter
      -p  --plain            shortcut for --style=pager
          --[no-]fold        line folding (default: on)
-         --[no-]refill      join paragraph lines (default: off)
+         --[no-]refill[=#]  join paragraph lines: commonmark, breaks,
+                            qiita, zenn or none (default: none)
      -r                     reverse the default of --refill
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
@@ -197,7 +198,7 @@ declare -A OPTS=(
     [         filter | f   !         # filter mode           ]=
     [          plain | p   !         # plain mode            ]=
     [           fold |               # line folding          ]=_
-    [         refill |               # join paragraph lines  ]=_
+    [         refill |     ?         # join paragraph lines  ]=_
     [ reverse-refill | r  +          # reverse refill default]=0
     [          table |               # table formatting      ]=_
     [           trim |               # trim table cell spaces]=1
@@ -654,11 +655,22 @@ done < <(uniq_array "${theme[@]}")
 
 # After the themes, because fatchap turns off the default; -r is the
 # reverse of it, when given an odd number of times and neither
-# --refill nor --no-refill is given
+# --refill nor --no-refill is given.  --no-refill unsets it, and
+# --refill with no value makes it empty.  The modes are those of
+# refill_mode in the md module; it is empty below for none.
+refill=${refill-none}
+_reverse=
 if [[ $refill == _ ]]; then
-    refill=${default[refill]:-}
-    (( reverse_refill % 2 )) && { [[ $refill ]] && refill= || refill=1; }
+    refill=${default[refill]:-none}
+    (( reverse_refill % 2 )) && _reverse=1
 fi
+case $refill in
+    ''|1) refill=commonmark ;;
+    commonmark|breaks|qiita|zenn) ;;
+    none) refill= ;;
+    *) die "--refill: commonmark, breaks, qiita, zenn or none expected, not '$refill'" ;;
+esac
+[[ $_reverse ]] && { [[ $refill ]] && refill= || refill=commonmark; }
 
 # Re-add config.sh settings after the themes so that they take precedence
 md_config+=("${_user_md_config[@]}") pass_md+=("${_user_pass_md[@]}")
@@ -792,7 +804,7 @@ run_greple() {
         [[ $nup && ! ${cat_v:-} ]] && (( 10#${keep[$_k]:-1} > 0 )) && config_params+=("keep.$_k=${keep[$_k]:-1}")
     done
     [[ $heading_markup ]] && config_params+=("heading_markup=$heading_markup")
-    [[ $refill ]] && config_params+=("refill=1")
+    [[ $refill ]] && config_params+=("refill=$refill")
 
     # Add md_config entries from themes
     config_params+=("${md_config[@]}")
@@ -1397,15 +1409,48 @@ Supported list markers: C<*>, C<+>, C<->, C<1.>, C<1)>, C<#.>, C<#)>.
 The C<#.> and C<#)> forms are the auto-numbered lists of Pandoc's
 Markdown.
 
-=item B<--[no-]refill> / B<-r>
+=item B<--refill>[=I<MODE>], B<--no-refill>, B<-r>
 
-Join the lines of each paragraph into one line.  Default is disabled;
-C<default[refill]=1> in the configuration file enables it.
+Join the lines of each paragraph into one line, and fold it like a list
+item when folding is enabled.  I<MODE> tells which line breaks are kept:
 
-B<-r> reverses the default of B<--refill>: it enables it when the
-default is disabled, and disables it when C<default[refill]=1> enables
-it, as for a file which is not Markdown.  B<--[no-]refill> given on
-the command line takes effect over it.
+=over 4
+
+=item C<commonmark>
+
+Only the hard line breaks: two or more spaces, a backslash or
+C<< <br> >> at the end of a line.  The others are joined, as CommonMark
+and the files on GitHub have them.  This is the mode without I<MODE>.
+
+=item C<breaks>
+
+All of them: no lines are joined, and long lines are folded.  This is for
+the renderers which show every line break as one.
+
+=item C<qiita>, C<zenn>
+
+The same as C<breaks>, which is what Qiita and Zenn do.
+
+=item C<none>
+
+The lines are left as they are, the same as B<--no-refill>.  This is the
+default.
+
+=back
+
+C<default[refill]> in the configuration file sets the default, with the
+name of a mode, or C<1> for C<commonmark>.  It can depend on where
+B<mdee> is run:
+
+    default[refill]=commonmark
+    case $PWD in
+        */zenn*) default[refill]=zenn ;;
+    esac
+
+B<-r> reverses the default: it disables what is enabled by the default,
+as for a file which is not Markdown, and enables C<commonmark> when
+nothing is.  B<--refill> and B<--no-refill> on the command line take
+effect over it.
 
 What a paragraph is, a Markdown parser decides: a run of lines at the
 top level, in a block quote, in a list item or in a definition body.
@@ -1415,8 +1460,7 @@ the fences of a fenced container (C<::: note> of pandoc,
 C<:::note info> of Qiita, C<:::message alert> of Zenn), whose text
 inside is joined; a container inside another is not looked for, and
 the fences of the inner one are joined with the text of the outer
-one.  A hard line break (two or more spaces or a backslash at the end
-of a line) is kept.
+one.  Display math between C<$$> lines is left as it is, too.
 
 Lines are joined with one space, or with nothing before and after a
 fullwidth punctuation character and between two characters of a script
@@ -2567,7 +2611,7 @@ This is a shell script that can set defaults and override colors
     default[style]=pager             # set default style
     default[width]=170               # set default output width
     default[fold_width]=80           # set default fold width
-    default[refill]=1                # join paragraph lines
+    default[refill]=commonmark       # join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
     default[border_style]=frame:rbc  # set default border style
@@ -2590,7 +2634,7 @@ The C<default> associative array supports the following keys:
 
 =item C<default[fold_width]> - Corresponds to C<--fold-width> (e.g., C<80>)
 
-=item C<default[refill]> - Corresponds to C<--refill> (C<1> to enable)
+=item C<default[refill]> - Corresponds to C<--refill> (e.g., C<commonmark>, C<qiita>; C<1> is C<commonmark>)
 
 =item C<default[lateral]> - Corresponds to C<--lateral> (C<1> to enable)
 
@@ -2606,8 +2650,8 @@ The C<default> associative array supports the following keys:
 
 =back
 
-C<default[refill]> and C<default[lateral]> are on with any value,
-C<1>, C<0> and C<no> alike, and off when empty.
+C<default[lateral]> is on with any value, C<1>, C<0> and C<no> alike,
+and off when empty.
 
 B<Overriding theme colors>
 
@@ -2807,10 +2851,11 @@ are not supported.
 
 C<--refill> joins lines by the rules of Markdown, as the parser
 reads them.  Lines of verse, addresses or lyrics that rely on the line
-breaks without a hard line break (two spaces or a backslash at the
-end of the line) are joined as well, and so are the lines of a
-display math block between C<$$> lines.  Do not use C<--refill>
-for such documents.
+breaks without a hard line break (two spaces, a backslash or
+C<< <br> >> at the end of the line) are joined as well, as they are by
+the renderers of CommonMark.  Use C<--refill=breaks> for the renderers
+which keep the line breaks.  Display math is left as it is only between
+lines of C<$$> alone, without an empty line in it.
 
 =head2 Table Alignment
 

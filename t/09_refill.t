@@ -225,6 +225,24 @@ subtest 'fenced containers' => sub {
     is(plain($out), $container_joined, 'the fences stay on lines of their own, the text inside is joined');
 };
 
+subtest 'display math' => sub {
+    my $math = "text\ntext\n\$\$\na = b\nc = d\n\$\$\nmore\nmore\n\n- item\n  item\n\n  \$\$\n  x\n  y\n  \$\$\n"
+	. "\n\$\$\na\n\nb\n\$\$\n\n```\n\$\$\n```\n\none\ntwo\n\n```\n\$\$\n```\n";
+    my $out = plain(run("'-Mmd::config(colorize=0,$config)' " . md_file($math))->stdout);
+    is($out, $math =~ s/text\ntext/text text/r =~ s/more\nmore/more more/r =~ s/item\n  item/item item/r
+	=~ s/a\n\nb/a\n\nb/r =~ s/\n\$\$\na\n\nb\n\$\$\n/\n\$\$ a\n\nb \$\$\n/r =~ s/one\ntwo/one two/r,
+       'the lines of math are kept, but not with an empty line in it, nor by $$ in a code block');
+};
+
+subtest 'breaks' => sub {
+    (my $breaks = $config) =~ s/refill=1/refill=breaks/;
+    is(plain(run("'-Mmd::config(colorize=0,table=0,$breaks)' $md")->stdout), $input, 'no lines are joined');
+    my $out = plain(run("'-Mmd::config($breaks,fold=1,fold_width=40)' $fold_md")->stdout);
+    cmp_ok(max_width($out), '<=', 40, 'every line is folded');
+    is(() = $out =~ /^(?:> |- )?the quick/mg, 8, 'every line of the text starts a line');
+    is(() = $out =~ /^> \S/mg, 4, 'the quote marker is repeated');
+};
+
 subtest 'two files' => sub {
     my $one = plain(run("'-Mmd::config(colorize=0,$config,fold=1,fold_width=40)' -h $fold_md")->stdout);
     my $two = plain(run("'-Mmd::config(colorize=0,$config,fold=1,fold_width=40)' -h $fold_md $fold_md")->stdout);

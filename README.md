@@ -20,7 +20,8 @@ Version 1.42
      -f  --filter           shortcut for --style=filter
      -p  --plain            shortcut for --style=pager
          --[no-]fold        line folding (default: on)
-         --[no-]refill      join paragraph lines (default: off)
+         --[no-]refill[=#]  join paragraph lines: commonmark, breaks,
+                            qiita, zenn or none (default: none)
      -r                     reverse the default of --refill
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
@@ -329,15 +330,44 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     The `#.` and `#)` forms are the auto-numbered lists of Pandoc's
     Markdown.
 
-- **--\[no-\]refill** / **-r**
+- **--refill**\[=_MODE_\], **--no-refill**, **-r**
 
-    Join the lines of each paragraph into one line.  Default is disabled;
-    `default[refill]=1` in the configuration file enables it.
+    Join the lines of each paragraph into one line, and fold it like a list
+    item when folding is enabled.  _MODE_ tells which line breaks are kept:
 
-    **-r** reverses the default of **--refill**: it enables it when the
-    default is disabled, and disables it when `default[refill]=1` enables
-    it, as for a file which is not Markdown.  **--\[no-\]refill** given on
-    the command line takes effect over it.
+    - `commonmark`
+
+        Only the hard line breaks: two or more spaces, a backslash or
+        `<br>` at the end of a line.  The others are joined, as CommonMark
+        and the files on GitHub have them.  This is the mode without _MODE_.
+
+    - `breaks`
+
+        All of them: no lines are joined, and long lines are folded.  This is for
+        the renderers which show every line break as one.
+
+    - `qiita`, `zenn`
+
+        The same as `breaks`, which is what Qiita and Zenn do.
+
+    - `none`
+
+        The lines are left as they are, the same as **--no-refill**.  This is the
+        default.
+
+    `default[refill]` in the configuration file sets the default, with the
+    name of a mode, or `1` for `commonmark`.  It can depend on where
+    **mdee** is run:
+
+        default[refill]=commonmark
+        case $PWD in
+            */zenn*) default[refill]=zenn ;;
+        esac
+
+    **-r** reverses the default: it disables what is enabled by the default,
+    as for a file which is not Markdown, and enables `commonmark` when
+    nothing is.  **--refill** and **--no-refill** on the command line take
+    effect over it.
 
     What a paragraph is, a Markdown parser decides: a run of lines at the
     top level, in a block quote, in a list item or in a definition body.
@@ -347,8 +377,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     `:::note info` of Qiita, `:::message alert` of Zenn), whose text
     inside is joined; a container inside another is not looked for, and
     the fences of the inner one are joined with the text of the outer
-    one.  A hard line break (two or more spaces or a backslash at the end
-    of a line) is kept.
+    one.  Display math between `$$` lines is left as it is, too.
 
     Lines are joined with one space, or with nothing before and after a
     fullwidth punctuation character and between two characters of a script
@@ -1422,7 +1451,7 @@ This is a shell script that can set defaults and override colors
     default[style]=pager             # set default style
     default[width]=170               # set default output width
     default[fold_width]=80           # set default fold width
-    default[refill]=1                # join paragraph lines
+    default[refill]=commonmark       # join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
     default[border_style]=frame:rbc  # set default border style
@@ -1438,7 +1467,7 @@ The `default` associative array supports the following keys:
 - `default[style]` - Corresponds to `--style` (e.g., `pager`, `cat`)
 - `default[width]` - Corresponds to `--width` (e.g., `170`)
 - `default[fold_width]` - Corresponds to `--fold-width` (e.g., `80`)
-- `default[refill]` - Corresponds to `--refill` (`1` to enable)
+- `default[refill]` - Corresponds to `--refill` (e.g., `commonmark`, `qiita`; `1` is `commonmark`)
 - `default[lateral]` - Corresponds to `--lateral` (`1` to enable)
 - `default[keep]` - Corresponds to `--keep` (e.g., `table=all`)
 - `default[pane_width]` - Corresponds to `--pane-width` (e.g., `100`)
@@ -1446,8 +1475,8 @@ The `default` associative array supports the following keys:
 - `default[border_style]` - Corresponds to `--border-style` (e.g., `frame:rbc`), but a single column has no border
 - `default[base_color]` - Corresponds to `--base-color` (e.g., `DarkCyan`)
 
-`default[refill]` and `default[lateral]` are on with any value,
-`1`, `0` and `no` alike, and off when empty.
+`default[lateral]` is on with any value, `1`, `0` and `no` alike,
+and off when empty.
 
 **Overriding theme colors**
 
@@ -1635,10 +1664,11 @@ are not supported.
 
 `--refill` joins lines by the rules of Markdown, as the parser
 reads them.  Lines of verse, addresses or lyrics that rely on the line
-breaks without a hard line break (two spaces or a backslash at the
-end of the line) are joined as well, and so are the lines of a
-display math block between `$$` lines.  Do not use `--refill`
-for such documents.
+breaks without a hard line break (two spaces, a backslash or
+`<br>` at the end of the line) are joined as well, as they are by
+the renderers of CommonMark.  Use `--refill=breaks` for the renderers
+which keep the line breaks.  Display math is left as it is only between
+lines of `$$` alone, without an empty line in it.
 
 ## Table Alignment
 

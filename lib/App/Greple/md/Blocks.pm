@@ -45,16 +45,30 @@ sub blocks {
 # container; a container in a block quote (> :::) is not looked for.
 my $CODE_BLOCK = qr{^( {0,3})((`|~)\3{2,})(.*)\n((?s:.*?))^( {0,3})(\2\3*)(\h*)\r?$}m;
 my $CONTAINER  = qr{^ {0,3}(:{3,})[ \t]*[^\s:].*\n((?s:.*?))^ {0,3}\1:*[ \t]*\r?$}m;
+# Display math between lines of $$ alone, without an empty line in it (TeX
+# allows none).  It is a paragraph, or a part of one, to the parsers here,
+# while GitHub, Qiita, Zenn and pandoc show it as a formula: all of its
+# lines are left as they are.
+my $MATH = qr{^\h*\$\$\h*\r?\n((?:(?!\h*\$\$)[^\n]*\S[^\n]*\n)*)\h*\$\$\h*\r?$}m;
+
 sub fence_lines {
     my $text = shift =~ s{$CODE_BLOCK}{ ${^MATCH} =~ s/[^\n]/ /gr }gper;
-    my($line, $pos, @lines) = (1, 0);
-    while ($text =~ /$CONTAINER/g) {
+    my @math = map { $_->[0] .. $_->[1] } line_ranges($text, $MATH);
+    my @fence = map { @$_ } line_ranges($text, $CONTAINER);
+    (@fence, @math);
+}
+
+# The first and the last line of each match of the pattern
+sub line_ranges {
+    my($text, $pattern) = @_;
+    my($line, $pos, @ranges) = (1, 0);
+    while ($text =~ /$pattern/gp) {
         # the line of the opening fence, counted on from the last one
         $line += substr($text, $pos, $-[0] - $pos) =~ tr/\n//;
         $pos = $-[0];
-        push @lines, $line, $line + 1 + ($2 =~ tr/\n//);
+        push @ranges, [ $line, $line + (${^MATCH} =~ tr/\n//) ];
     }
-    @lines;
+    @ranges;
 }
 sub cut_at_fences {
     my($text, @blocks) = @_;
@@ -314,6 +328,9 @@ as a fenced code block is: an opening fence of three colons or more
 with something after them, and the first closing fence below it, of
 colons only and at least as long.  The paragraphs are cut at the
 fences, which are not joined with the text inside.
+
+The lines of display math, between lines of C<$$> alone and without an
+empty line in it, are left out of the paragraphs in the same way.
 
 =head1 LIMITATIONS
 

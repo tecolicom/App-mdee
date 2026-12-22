@@ -544,12 +544,23 @@ subtest 'share theme warm' => sub {
     like($out, qr/Coral/, 'warm theme uses Coral base color');
 };
 
+subtest 'backslashes of escapes' => sub {
+    my $omit = sub {
+        my $out = `$mdee -n --mode=light $_[0] $test_md 2>&1`;
+        join ' ', $out =~ /omit=([\w:]+)/g;
+    };
+    is($omit->(''), 'escape', 'left out by the default theme nomark');
+    is($omit->('--no-theme'), '', 'shown with --no-theme');
+    is($omit->('--no-theme -t clean,nomark'), 'comment:front_matter:escape',
+       'nomark keeps what clean leaves out');
+};
+
 subtest 'share theme clean' => sub {
     plan skip_all => 'share/theme/clean.sh not found' unless -f 'share/theme/clean.sh';
     my $out = `$mdee -ddn --mode=light --theme=clean $test_md 2>&1`;
     is($?, 0, 'clean theme loads successfully');
     like($out, qr/diagram_source=0/, 'clean theme gives diagram_source=0');
-    like($out, qr/omit=comment:front_matter/, q(clean theme leaves out comments and front matter));
+    like($out, qr/omit=comment:front_matter:escape/, q(clean theme leaves out comments, front matter and escapes));
     like($out, qr/image_source=0/, q(clean theme leaves out the line of an image shown));
     unlike(scalar `$mdee -ddn --mode=light $test_md 2>&1`, qr/diagram_source/, 'not given without the theme');
 };

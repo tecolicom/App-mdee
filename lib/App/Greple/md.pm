@@ -361,7 +361,8 @@ Available parameters:
                     colons (default: none): "comment", the HTML
                     comments that are lines of their own (and an
                     empty line after one, so that no two are left),
-                    and "front_matter"
+                    "front_matter", and "escape", the backslash of
+                    an escape (\*) and of a hard line break
     note.KIND       border style of ansicolumn for the notes of the
                     KIND, error or source, or none for no border
                     (default: note.error=shadow-box, note.source=box)
@@ -768,7 +769,7 @@ use Getopt::EX::Colormap;
 use Getopt::EX::Func qw(parse_func);
 use App::Greple::Common qw(FILELABEL);
 use App::Greple::Regions qw(match_regions);
-use App::Greple::md::Blocks qw(blocks);
+use App::Greple::md::Blocks qw(blocks parser);
 use App::Greple::md::Image qw(local_path);
 use App::Greple::md::Mermaid qw(diagram_files);
 use Text::ANSI::Image;
@@ -941,8 +942,8 @@ sub finalize {
                        "begin=s" => \@opt_begin,
                        "show=s%" => \%show);
     for (split /:/, $config->{omit}) {
-        /^(?:comment|front_matter)$/
-            or die "omit: comment or front_matter expected: $_\n";
+        /^(?:comment|front_matter|escape)$/
+            or die "omit: comment, front_matter or escape expected: $_\n";
     }
     $config->{refill} = refill_mode($config->{refill});
     # --hm with no argument gives "": treat as "all"
@@ -1074,6 +1075,12 @@ sub mark_color {
 my @protected;
 my($PS, $PE) = ("\e[256m", "\e[m");     # protect start/end markers
 my $PR = qr/\e\[256m(\d+)\e\[m/;       # protect restore pattern
+
+# An escaped pipe without its backslash, until the tables are formatted
+# (SGR 257, no color either), and the pattern of a pipe between cells
+my $PIPE_MARK    = "\e[257m|\e[m";
+my $ESCAPED_PIPE = qr/\e\[257m\|\e\[m/;
+my $PIPE         = '(?<!\\\\)(?<!\e\[257m)\|';
 my($OS, $OE) = ("\e]8;;", "\e\\");      # OSC 8 start/end markers
 my $HEADING_MARK = "\e]2674;need\e\\";  # replaced by keep_needs()
 my $ITEM_MARK    = "\e]2674;item\e\\";  # the same, for a list item
@@ -1553,6 +1560,10 @@ my %colorize = (
         }ge;
     }),
 
+    escapes => Step(sub {
+        omit_escapes() if omit('escape');
+    }),
+
     # A line which is an image and nothing else is followed by the rows
     # of the image (Text::ANSI::Image, the kitty method).  The rows are
     # protected, so that no other step takes them, and are joined with
@@ -1736,12 +1747,76 @@ my %colorize = (
     }),
 );
 
+# The backslashes of indented code, and of a fenced code block indented
+# in a list, are protected from omit_escapes().  Whether an indented line
+# is code or a paragraph of a list is told by the parser of refill; without
+# one it is taken for code, so that no backslash of code is lost.
+sub protect_indented_code {
+    my $front = shift;
+    my $indented = qr/^(?:\h*>\h?)*(?: {4}| {0,3}\t).*\\/m;
+    /$indented/m or return;
+    my %text;
+    if (parser()) {
+        for my $b (grep { $_->{type} eq 'Para' or $_->{type} eq 'Plain' }
+                   blocks($_, parser => $config->{refill_parser})) {
+            $text{$_} = 1 for $b->{first} .. $b->{last};
+        }
+    }
+    my $n = 0;
+    my $fence;
+    $_ = join '', map {
+        $n++;
+        # a fenced code block which the code_blocks step takes
+        if (defined $fence) {
+            undef $fence if /^ {0,3}$fence\h*$/;
+        } elsif (/^ {0,3}((`|~)\g{2}{2,})/) {
+            $fence = qr/\Q$1\E\Q$2\E*/;
+        } elsif ($n > $front and !$text{$n} and /$indented/) {
+            s/\\/protect("\\")/ge;
+        }
+        $_;
+    } split /(?<=\n)/, $_;
+}
+
+# The backslashes of the escapes (\*) and of the hard line breaks are
+# left out (omit=escape).  An escaped character is protected, so that no
+# other step takes it for a mark.  What is not an escape is passed over:
+# code spans, the destinations of links, HTML tags, and formulas, which
+# are full of backslashes of their own.  Code blocks and comments are
+# placeholders by now, and so are the backslashes of indented code.
+sub omit_escapes {
+    # In a table, \| is a pipe in a code span as well (GFM)
+    s{(?:^ {0,3}\|.+\|\h*\n){3,}}{
+        ${^MATCH} =~ s{\]\([^)\n]*\)(*SKIP)(*FAIL)|\\\|}{ protect($PIPE_MARK) }gre
+    }mgep;
+    # a paragraph does not go on to such a line
+    my $break = qr/[ \t>]*(?:$|\#{1,6}(?:\h|$)|(?:[*+-]|\d+[.)])\h|=+\h*$|(?:[-*_]\h*){3,}$|\e\[256m)/m;
+    s{
+        (?: (?<bt>`++) (?s:(?!\n\h*\r?\n).)+? (?<!`)\g{bt}(?!`)
+          | `++
+          | \]\( [^)\n]* \)
+          | < [A-Za-z/!?] [^<>\n]* >
+          | \$\$ (?s:(?!\n\h*\r?\n).)+? \$\$
+          | (?<![\$\w]) \$ (?![\s\$]) (?:\\.|[^\\\$\n])+ (?<!\s) \$ (?![\d\$])
+        ) (*SKIP)(*FAIL)
+        | \\ (?: (?<char>[!-/:-@\[-`\x7b-~]) | (?<eol>(?=\r?\n(?!$break))) )
+    }{
+        if (defined $+{char}) {
+            protect($+{char} eq '|' ? $PIPE_MARK : $+{char});
+        } else {
+            # a heading is one line, and the backslash at its end a character
+            my $start = rindex($_, "\n", $-[0]) + 1;
+            substr($_, $start, $-[0] - $start) =~ /^ {0,3}\#{1,6}\h/ ? "\\" : '';
+        }
+    }xge;
+}
+
 #
 # Pipeline configuration
 #
 
 # Always before headings (protection + links)
-my @protect_steps = qw(front_matter code_blocks comments image_blocks image_links images links);
+my @protect_steps = qw(front_matter code_blocks comments escapes image_blocks image_links images links);
 
 # Inline steps controlled by heading_markup
 my @inline_steps  = qw(inline_code horizontal_rules bold_italic bold italic strike);
@@ -1776,6 +1851,7 @@ sub build_pipeline {
 sub colorize {
     setup_colors();
     @protected = ();
+    protect_indented_code(shift // 0) if omit('escape');
 
     for my $name (build_pipeline()) {
         my $step = $colorize{$name};
@@ -2122,8 +2198,9 @@ sub begin {
     $front_lines = do { my $f = front_matter($_); defined $f ? ($f =~ tr/\n//) + 1 : 0 };
     refill()       if $config->{refill};
     mark_line_breaks() if $config->{table};
-    colorize()     if $config->{colorize};
+    colorize($front_lines) if $config->{colorize};
     format_table() if $config->{table};
+    s/$ESCAPED_PIPE/|/g if omit('escape');
     keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
 }
 
@@ -2223,7 +2300,7 @@ sub format_table {
         my($right, $center) = parse_separator(\$block);
         my @sep_opt;
         # An escaped pipe (\|) is not a column separator (GFM).  It is
-        # left as written: backslash escapes are not processed yet.
+        # left as written, or marked by omit_escapes().
         if ($config->{table_trim}) {
             # A cell has a space at its left, where the marks are put,
             # and table_gap columns to that place of the next column:
@@ -2235,10 +2312,10 @@ sub format_table {
             # character that the terminal draws over two columns, and at
             # the end of a cell it keeps that character off the separator.
             my $pad = ' ' x (($config->{table_gap} || 1) - 1);
-            @sep_opt = ('-rs', '[^\S\x{a0}]*(?<!\\\\)\|[^\S\x{a0}]*', "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
+            @sep_opt = ('-rs', "[^\\S\\x{a0}]*${PIPE}[^\\S\\x{a0}]*", "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
         } else {
             $_++ for @$right, @$center;
-            @sep_opt = ('-rs', '(?<!\\\\)\|');
+            @sep_opt = ('-rs', $PIPE);
         }
         my @align = (
             @$right  ? ('--table-right='  . join(',', @$right))  : (),

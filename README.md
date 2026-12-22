@@ -112,9 +112,8 @@ and closing hashes are appended to lower-level headings.  Since
 version 2, the lines that a Markdown parser has found to be one
 paragraph are joined as well, as the readers will see them;
 `--no-refill` shows them line for line.  Everything else is still the
-source text.  This is why backslash escapes such as `\*` are shown
-as written, and why `--no-theme --no-refill` gives back the original file, in
-color.
+source text, and `--no-theme --no-refill` gives back the original
+file, in color.
 
 For full Markdown rendering, many other viewers are available, such
 as `glow` and `mdcat`.  Combine them with [nup(1)](https://metacpan.org/pod/App%3A%3Anup) for
@@ -1336,8 +1335,11 @@ is applied in order as a transformation of the default.
 - `nomark` (default)
 
     Hide emphasis markers (`**`, `*`, `__`, `_`, `~~`),
-    inline code backticks, link brackets (`[`, `]`), and the
-    `<br>` that breaks a table cell into lines.
+    inline code backticks, link brackets (`[`, `]`), the
+    `<br>` that breaks a table cell into lines, and the backslashes
+    of escapes (`\*` is shown as `*`) and of hard line breaks
+    (`omit=escape`).  The backslashes in code, in HTML tags and in
+    formulas (`$...$`) are not escapes and stay.
     Content text keeps its formatting (bold, italic,
     strikethrough, code, clickable links) but the surrounding
     markers are not displayed.  Table marks (`markcell`,
@@ -1390,9 +1392,10 @@ is applied in order as a transformation of the default.
     result clearly: the code of a diagram that is drawn, in place of
     which a note is shown above the diagram (see ["Code"](#code)), the line of an
     image that is shown, the Markdown or the HTML tags, in place of which
-    the image is shown, HTML comments that are lines of their own, and
-    front matter.  Sets `diagram_source=0`, `image_source=0` and
-    `omit=comment:front_matter`.  The code of a diagram that cannot be
+    the image is shown, HTML comments that are lines of their own,
+    front matter, and backslashes as `nomark` does.  Sets
+    `diagram_source=0`, `image_source=0` and
+    `omit=comment:front_matter:escape`.  The code of a diagram that cannot be
     drawn is shown all the same, and so are the line of an image that is
     not found and a comment with text after it on its line.
 

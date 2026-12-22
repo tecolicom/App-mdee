@@ -1181,9 +1181,8 @@ and closing hashes are appended to lower-level headings.  Since
 version 2, the lines that a Markdown parser has found to be one
 paragraph are joined as well, as the readers will see them;
 C<--no-refill> shows them line for line.  Everything else is still the
-source text.  This is why backslash escapes such as C<\*> are shown
-as written, and why C<--no-theme --no-refill> gives back the original file, in
-color.
+source text, and C<--no-theme --no-refill> gives back the original
+file, in color.
 
 For full Markdown rendering, many other viewers are available, such
 as C<glow> and C<mdcat>.  Combine them with L<nup(1)|App::nup> for
@@ -2497,8 +2496,11 @@ Append closing hashes to h3-h6 headers.
 =item C<nomark> (default)
 
 Hide emphasis markers (C<**>, C<*>, C<__>, C<_>, C<~~>),
-inline code backticks, link brackets (C<[>, C<]>), and the
-C<< <br> >> that breaks a table cell into lines.
+inline code backticks, link brackets (C<[>, C<]>), the
+C<< <br> >> that breaks a table cell into lines, and the backslashes
+of escapes (C<\*> is shown as C<*>) and of hard line breaks
+(C<omit=escape>).  The backslashes in code, in HTML tags and in
+formulas (C<$...$>) are not escapes and stay.
 Content text keeps its formatting (bold, italic,
 strikethrough, code, clickable links) but the surrounding
 markers are not displayed.  Table marks (C<markcell>,
@@ -2551,9 +2553,10 @@ Leave out what is not seen in the document rendered, to see the
 result clearly: the code of a diagram that is drawn, in place of
 which a note is shown above the diagram (see L</Code>), the line of an
 image that is shown, the Markdown or the HTML tags, in place of which
-the image is shown, HTML comments that are lines of their own, and
-front matter.  Sets C<diagram_source=0>, C<image_source=0> and
-C<omit=comment:front_matter>.  The code of a diagram that cannot be
+the image is shown, HTML comments that are lines of their own,
+front matter, and backslashes as C<nomark> does.  Sets
+C<diagram_source=0>, C<image_source=0> and
+C<omit=comment:front_matter:escape>.  The code of a diagram that cannot be
 drawn is shown all the same, and so are the line of an image that is
 not found and a comment with text after it on its line.
 

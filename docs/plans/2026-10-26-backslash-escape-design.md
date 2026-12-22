@@ -2,7 +2,8 @@
 
 Date: 2026-10-26
 
-Status: not started.  Memo written after the escaped-pipe fix
+Status: done on 2026-12-22 as `omit=escape`, set by the themes
+`nomark` (default) and `clean`, as "Concept check" below proposes.  Memo written after the escaped-pipe fix
 (commit 76ee939) so that the general case is not forgotten.
 
 ## Problem

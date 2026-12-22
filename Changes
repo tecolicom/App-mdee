@@ -2,6 +2,22 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_01 2026-12-22T07:47:03Z
+
+    - The backslashes of escapes (\*) and of hard line breaks are not
+      shown by default, as the other marks (the theme nomark, by
+      omit=escape); --no-theme shows them.  Those in code, HTML tags and
+      formulas stay.  An omit in config.sh replaces that of the theme:
+      write omit=comment:escape for both
+
+    - mdee starts faster: it does not try all the Markdown parsers, nor
+      run pandoc, when the first one works, and does not run getoptex when
+      GETOPTEX_NO_USER_SETTINGS names mdee
+
+    - The tests take less than half the time when installed: heavy ones
+      which do not depend on the machine run with AUTHOR_TESTING,
+      RELEASE_TESTING, AUTOMATED_TESTING or CI
+
 2.00_00 2026-12-22T02:39:31Z
 
     - Changes which are not compatible with 1.x:

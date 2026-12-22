@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_00";
+our $VERSION = "2.00_01";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_00
+Version 2.00_01
 
 =head1 SYNOPSIS
 
@@ -125,9 +125,8 @@ and closing hashes are appended to lower-level headings.  Since
 version 2, the lines that a Markdown parser has found to be one
 paragraph are joined as well, as the readers will see them;
 C<--no-refill> shows them line for line.  Everything else is still the
-source text.  This is why backslash escapes such as C<\*> are shown
-as written, and why C<--no-theme --no-refill> gives back the original file, in
-color.
+source text, and C<--no-theme --no-refill> gives back the original
+file, in color.
 
 For full Markdown rendering, many other viewers are available, such
 as C<glow> and C<mdcat>.  Combine them with L<nup(1)|App::nup> for
@@ -1441,8 +1440,11 @@ Append closing hashes to h3-h6 headers.
 =item C<nomark> (default)
 
 Hide emphasis markers (C<**>, C<*>, C<__>, C<_>, C<~~>),
-inline code backticks, link brackets (C<[>, C<]>), and the
-C<< <br> >> that breaks a table cell into lines.
+inline code backticks, link brackets (C<[>, C<]>), the
+C<< <br> >> that breaks a table cell into lines, and the backslashes
+of escapes (C<\*> is shown as C<*>) and of hard line breaks
+(C<omit=escape>).  The backslashes in code, in HTML tags and in
+formulas (C<$...$>) are not escapes and stay.
 Content text keeps its formatting (bold, italic,
 strikethrough, code, clickable links) but the surrounding
 markers are not displayed.  Table marks (C<markcell>,
@@ -1495,9 +1497,10 @@ Leave out what is not seen in the document rendered, to see the
 result clearly: the code of a diagram that is drawn, in place of
 which a note is shown above the diagram (see L</Code>), the line of an
 image that is shown, the Markdown or the HTML tags, in place of which
-the image is shown, HTML comments that are lines of their own, and
-front matter.  Sets C<diagram_source=0>, C<image_source=0> and
-C<omit=comment:front_matter>.  The code of a diagram that cannot be
+the image is shown, HTML comments that are lines of their own,
+front matter, and backslashes as C<nomark> does.  Sets
+C<diagram_source=0>, C<image_source=0> and
+C<omit=comment:front_matter:escape>.  The code of a diagram that cannot be
 drawn is shown all the same, and so are the line of an image that is
 not found and a comment with text after it on its line.
 
@@ -1570,7 +1573,7 @@ This is a shell script that can set defaults and override colors
     default[refill]=none             # do not join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
-    default[border_style]=frame:rbc  # set default border style
+    default[border_style]=frame:bc   # set default border style
     default[base_color]=DarkCyan     # set default base color
 
 A value which has spaces or characters special to the shell, as C<< < >>,
@@ -1600,7 +1603,7 @@ The C<default> associative array supports the following keys:
 
 =item C<default[pane]> - Corresponds to C<--pane> (e.g., C<2> or C<2,2>)
 
-=item C<default[border_style]> - Corresponds to C<--border-style> (e.g., C<frame:rbc>), but a single column has no border
+=item C<default[border_style]> - Corresponds to C<--border-style> (e.g., C<frame:bc>), but a single column has no border
 
 =item C<default[base_color]> - Corresponds to C<--base-color> (e.g., C<DarkCyan>)
 

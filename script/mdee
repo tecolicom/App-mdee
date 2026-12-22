@@ -102,7 +102,7 @@ die() {
 # sourcepos extension (2.11.3 or later): ask the module that the md
 # module uses, so that the check and the use agree
 check_refill() {
-    perl -MApp::Greple::md::Blocks=available -e 'exit !available()' 2>/dev/null ||
+    perl -MApp::Greple::md::Blocks=parser -e 'exit !parser()' 2>/dev/null ||
         die "paragraph refill (off by --no-refill) requires a Markdown parser: the Markdown::Perl or CommonMark module, or pandoc with the sourcepos extension (2.11.3 or later)"
 }
 

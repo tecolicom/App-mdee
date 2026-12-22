@@ -7,7 +7,7 @@ use utf8;
 our $VERSION = "2.00_00";
 
 use Exporter 'import';
-our @EXPORT_OK = qw(blocks available);
+our @EXPORT_OK = qw(blocks available parser);
 
 # The paragraphs of a Markdown text, for the refill of App::Greple::md:
 # blocks($text) returns the blocks as {type, depth, first, last}, where
@@ -19,7 +19,7 @@ our @EXPORT_OK = qw(blocks available);
 # names; without it, from the first one that is available, in that order.
 sub blocks {
     my($text, %opt) = @_;
-    my $parser = $opt{parser} || (available())[0]
+    my $parser = $opt{parser} || parser()
         // die "refill: no Markdown parser is available (CommonMark, Markdown::Perl or pandoc with sourcepos)\n";
     my $find = { cmark => \&cmark_blocks, mdperl => \&mdperl_blocks, pandoc => \&pandoc_blocks }->{$parser}
         // die "refill_parser: $parser: use cmark, mdperl or pandoc\n";
@@ -90,14 +90,27 @@ sub cut_at_fences {
     @out;
 }
 
-# The parsers that work here, the fastest first.
+# The parsers, the fastest first, and whether each works here.
+my @parsers = (
+    [ cmark  => sub { eval { require CommonMark; 1 } } ],
+    [ mdperl => \&mdperl_works ],
+    [ pandoc => \&pandoc_works ],
+);
+
+# The parsers that work here
 sub available {
-    state $parsers = [
-        (eval { require CommonMark; 1 } ? 'cmark' : ()),
-        (mdperl_works() ? 'mdperl' : ()),
-        (pandoc_works() ? 'pandoc' : ()),
-    ];
-    @$parsers;
+    state $names = [ map { $_->[0] } grep { $_->[1]->() } @parsers ];
+    @$names;
+}
+
+# The first of them, which blocks() uses: those after it are not tried,
+# because pandoc has to be run for that
+sub parser {
+    state $name = do {
+        my $found;
+        for (@parsers) { $_->[1]->() and $found = $_->[0] and last }
+        $found;
+    };
 }
 
 # pandoc with the sourcepos extension (2.11.3 or later): run the reader
@@ -382,6 +395,7 @@ A container in a block quote (C<< > ::: >>) is not looked for.
 C<available()> returns the names of the parsers that work on this
 system, the fastest first (C<cmark>, C<mdperl>, C<pandoc>), and
 C<blocks()> uses the first of them unless C<parser> is given.
+C<parser()> returns the first one without trying the others.
 
 =head1 SEE ALSO
 

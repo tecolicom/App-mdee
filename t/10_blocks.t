@@ -7,11 +7,12 @@ use open qw(:std :encoding(utf-8));
 # App::Greple::md::Blocks finds the paragraphs of a Markdown text with
 # the CommonMark module or with pandoc.  Both must report the same
 # lines, except for what libcmark does not know (definition lists).
-use_ok('App::Greple::md::Blocks', qw(blocks available));
+use_ok('App::Greple::md::Blocks', qw(blocks available parser));
 
 my @parsers = available();
 @parsers or plan skip_all => 'neither the CommonMark module nor pandoc with sourcepos is available';
 note "parsers: @parsers";
+is(parser(), $parsers[0], 'parser() is the first of available()');
 
 # [ name, text, paragraphs as "first-last/depth" ]
 my @cases = (

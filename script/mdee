@@ -1490,6 +1490,13 @@ the L<CommonMark> module (an interface to libcmark) when it is there,
 which is faster.  C<--config refill_parser=pandoc> uses pandoc 2.11.3
 or later instead.
 
+TeX written in the text, an environment (C<\begin{table}> to
+C<\end{table}>) or a command at the start of a paragraph, is shown as it
+is written, with its backslashes and not joined, as pandoc takes it for
+raw TeX.  C<--config raw_tex=0>, or C<md_config+=(raw_tex=0)> in
+F<config.sh>, takes its lines as Markdown, as GitHub does.  See
+L<App::Greple::md/Raw TeX>.
+
 Front matter at the top of the file, TOML between C<+++> lines or
 YAML between C<---> lines (or ended by C<...>), is left as it is
 and shown as a code block; C<--config front_matter=0> takes its lines

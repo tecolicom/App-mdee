@@ -393,6 +393,13 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     which is faster.  `--config refill_parser=pandoc` uses pandoc 2.11.3
     or later instead.
 
+    TeX written in the text, an environment (`\begin{table}` to
+    `\end{table}`) or a command at the start of a paragraph, is shown as it
+    is written, with its backslashes and not joined, as pandoc takes it for
+    raw TeX.  `--config raw_tex=0`, or `md_config+=(raw_tex=0)` in
+    `config.sh`, takes its lines as Markdown, as GitHub does.  See
+    ["Raw TeX" in App::Greple::md](https://metacpan.org/pod/App%3A%3AGreple%3A%3Amd#Raw-TeX).
+
     Front matter at the top of the file, TOML between `+++` lines or
     YAML between `---` lines (or ended by `...`), is left as it is
     and shown as a code block; `--config front_matter=0` takes its lines

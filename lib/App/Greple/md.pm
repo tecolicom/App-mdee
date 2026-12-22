@@ -270,6 +270,7 @@ Available parameters:
     refill_parser   cmark (the CommonMark module), mdperl (Markdown::Perl)
                     or pandoc (default: the first that is there, in
                     that order)
+    raw_tex         show raw TeX as it is written (default: 1)
     front_matter    show TOML and YAML front matter as a code block
                     and leave it alone with refill (default: 1)
     table           table formatting (default: 1)
@@ -454,6 +455,30 @@ Front matter is not part of CommonMark.  pandoc and L<Markdown::Perl>
 take YAML front matter as metadata, while libcmark reads it as a rule,
 paragraphs and list items.  C<front_matter=0> takes the lines as
 Markdown, as libcmark does.
+
+=head2 Raw TeX
+
+TeX written in the text, which pandoc takes by its extension C<raw_tex>,
+is shown as it is written: its lines are not joined, its backslashes and
+other marks stay, and the md module does not fold it.  It is found at the
+start of a paragraph, with an indent of three spaces at most:
+
+=over 4
+
+=item *
+
+an environment, from C<\begin{NAME}> to its C<\end{NAME}>
+
+=item *
+
+a command, to the line where its braces are closed, and the commands
+right below it.  A command on one line with text after it, such as
+C<\LaTeX{} is>, is a paragraph.
+
+=back
+
+It is not made into a table or a formula.  CommonMark has no raw TeX:
+C<raw_tex=0> takes the lines as Markdown, as GitHub does.
 
 =head2 Syntax Highlight of Code
 
@@ -795,6 +820,7 @@ my $config = Getopt::EX::Config->new(
     fold            => 0,        # text folding
     refill          => 0,        # join the lines of paragraphs: commonmark, breaks
     refill_parser   => '',       # cmark (CommonMark module), mdperl (Markdown::Perl) or pandoc; '' = whichever is there
+    raw_tex         => 1,        # raw TeX is shown as it is written
     front_matter    => 1,        # front matter (+++ TOML, --- YAML) at the top is a code block
     fold_width      => 80,       # fold width
     fold_runin      => 4,        # run-in width in folded lines (ansifold default)
@@ -1091,6 +1117,8 @@ my $SGR_SEQ = qr/\e\[[\d;:]*[mK]/;
 sub row_mark { "\e[258m$_[0]\e[m" }
 # At the start of each line of a table shown as written (SGR 260)
 my $TEXT_MARK = "\e[260m";
+# The same for raw TeX (SGR 261)
+my $TEX_MARK = "\e[261m";
 # A backslash which omit_escapes() is not to take (SGR 259)
 my $BACKSLASH = "\e[259m";
 my $PIPE         = '(?<!\\\\)(?<!\e\[257m)\|';
@@ -1561,7 +1589,7 @@ my %colorize = (
 
     # as written: a mark hidden would put the columns out of line
     text_tables => Step(sub {
-        s/^\Q$TEXT_MARK\E\K(.+)/protect($1)/gme;
+        s/^(?:\Q$TEXT_MARK\E|\Q$TEX_MARK\E)\K(.+)/protect($1)/gme;
     }),
 
     comments => Step(sub {
@@ -2058,14 +2086,16 @@ sub find_blocks {
     my $table = /^(?=.*\|)(?=.*-)(?:[\h>|:-]|$SGR_SEQ)+\r?$/m && ($config->{table} || $escape);
     my $code  = $escape && /$indented/m;
     my %as_is = text_tables($_);
-    $config->{refill} or $table or $code or %as_is or return;
+    my %tex = $config->{raw_tex} ? raw_tex($_) : ();
+    delete @tex{keys %as_is};
+    $config->{refill} or $table or $code or %as_is or %tex or return;
     my @blocks = !($config->{refill} or $table or $code) ? ()
         : $config->{refill} || $config->{refill_parser} || parser()
         ? blocks($_, parser => $config->{refill_parser}) : plain_blocks($_);
     my @lines = split /\n/, $_, -1;
     my(@out, %text);
     my $count = 0;
-    for my $b (sort { $a->{first} <=> $b->{first} } cut_lines(\%as_is, @blocks)) {
+    for my $b (sort { $a->{first} <=> $b->{first} } cut_lines({ %as_is, %tex }, @blocks)) {
         $b->{type} =~ /^(?:Para|Plain|Table)$/ or next;
         my($first, $last) = @{$b}{qw(first last)};
         # libcmark runs a paragraph on past a closing "..." of front matter
@@ -2134,6 +2164,7 @@ sub find_blocks {
         }
     }
     $lines[$_-1] = $TEXT_MARK . $lines[$_-1] for keys %as_is;
+    $lines[$_-1] = $TEX_MARK  . $lines[$_-1] for keys %tex;
     $_ = join "\n", @lines;
     @out;
 }
@@ -2157,23 +2188,14 @@ sub find_blocks {
 sub text_tables {
     my $text = shift;
     $text =~ /^ {0,3}(?:-{2,}\h+-{2,}|\+[-=:]+\+)/m or return ();
-    my @lines = split /\n/, $text, -1;
-    s/\h*\r?$// for @lines;
+    my @lines = plain_lines($text);
     my $dashes = qr/^ {0,3}-{3,}$/;
     my $groups = qr/^ {0,3}-{2,}(?:\h+-{2,})+$/;
     my $border = qr/^ {0,3}\+(?:[-=:]+\+)+$/;
-    my(%line, $fence);
+    my %line;
     my $blank = sub { $_[0] < 0 or $_[0] > $#lines or $lines[$_[0]] eq '' };
     for (my $i = $front_lines; $i < @lines; $i++) {
         my $line = $lines[$i];
-        if (defined $fence) {
-            undef $fence if $line =~ /^ {0,3}$fence$/;
-            next;
-        }
-        if ($line =~ /^ {0,3}((`|~)\g{2}{2,})/) {
-            $fence = qr/\Q$1\E\Q$2\E*/;
-            next;
-        }
         my($first, $last);
         if ($line =~ $border and $blank->($i - 1)) {
             ($first, $last) = ($i, $i);
@@ -2188,7 +2210,7 @@ sub text_tables {
                 for my $n ($i + 1 .. $#lines) {
                     return $n if $lines[$n] =~ $re and $blank->($n + 1);
                     # not beyond another table or a heading
-                    return if $lines[$n] =~ /^ {0,3}(?:#{1,6}\h|```|~~~)/;
+                    return if $lines[$n] =~ /^ {0,3}(?:#{1,6}\h|<!--|```|~~~)/;
                 }
                 return;
             };
@@ -2215,6 +2237,72 @@ sub text_tables {
         $i = $last;
     }
     %line;
+}
+
+# Raw TeX, as pandoc takes it: at the start of a paragraph, an environment
+# to its end, or a command, whose name may be of any letters, to the line
+# where its braces are closed, and what follows right below.  Returns a hash
+# of the line numbers.
+sub raw_tex {
+    my $text = shift;
+    $text =~ /^ {0,3}\\\pL/m or return ();
+    my @lines = plain_lines($text);
+    my $name = qr/\\[\pL@]++\*?/;
+    my $arg  = qr/(?<arg>\{(?:[^{}\\]++|\\.|(?&arg))*+\})/s;
+    my %line;
+    for (my $i = $front_lines; $i < @lines; $i++) {
+        $lines[$i] =~ /^ {0,3}$name/ or next;
+        # below an empty line, a fence of a container, or other TeX
+        $i == 0 or $lines[$i-1] =~ /^(?: {0,3}:{3,}.*)?$/ or $line{$i} or next;
+        my $last;
+        if ($lines[$i] =~ /^ {0,3}\\begin\{([^{}]*)\}/) {
+            my($begin, $end) = map { quotemeta "\\$_\{$1\}" } qw(begin end);
+            my $depth = 0;
+            for my $n ($i .. $#lines) {
+                $depth += () = $lines[$n] =~ /$begin/g;
+                $depth -= () = $lines[$n] =~ /$end/g;
+                $depth <= 0 and $last = $n, last;
+            }
+        } else {
+            my $depth = 0;
+            for my $n ($i .. $#lines) {
+                # without escaped braces and comments
+                my $l = $lines[$n] =~ s/\\[^\pL]//gr =~ s/%.*//r;
+                $depth += $l =~ tr/{// - $l =~ tr/}//;
+                $depth <= 0 and $last = $n, last;
+            }
+            # text after the command
+            next if defined $last and $last == $i
+                and $lines[$i] !~ /^\h*(?:$name|\[[^\]]*\]|$arg|[\h=])+(?:%.*)?$/;
+        }
+        defined $last or next;
+        $line{$_ + 1} = 1 for $i .. $last;
+        $i = $last;
+    }
+    %line;
+}
+
+# The lines of the text without spaces at the end; those of fenced code
+# blocks and HTML comments are empty, but the first of more than one
+sub plain_lines {
+    my @lines = split /\n/, shift, -1;
+    my($fence, $comment);
+    for (@lines) {
+        s/\h*\r?$//;
+        if ($comment) {
+            $comment = 0 if /-->/;
+            $_ = '';
+        } elsif (defined $fence) {
+            undef $fence if /^ {0,3}$fence$/;
+            $_ = '';
+        } elsif (/^ {0,3}((`|~)\g{2}{2,})/) {
+            $fence = qr/\Q$1\E\Q$2\E*/;
+        } elsif (/^<!--(?![->])/) {
+            $comment = !/-->/;
+            s/^<!--.*?-->$//;
+        }
+    }
+    @lines;
 }
 
 # Blocks without the given lines
@@ -2339,7 +2427,7 @@ my $STRING = qr{
     (?: [^\x00-\x07\x0e-\x1f\x7f-\x9f]*+ (?: \e\\ | \x9c | \a ) )?
 }x;
 my $CONTROLS = qr{
-    \e \[ (?! 2(?:5[6-9]|60)m ) [0-9:;]* m (*SKIP)(*FAIL)
+    \e \[ (?! 2(?:5[6-9]|6[01])m ) [0-9:;]* m (*SKIP)(*FAIL)
   |
     $osc_re
   |
@@ -2415,7 +2503,7 @@ sub begin {
     format_table();
     s/$ESCAPED_PIPE/|/g if omit('escape');
     s/\Q$BACKSLASH\E/\\/g;
-    s/\Q$TEXT_MARK\E//g;
+    s/\Q$TEXT_MARK\E|\Q$TEX_MARK\E//g;
     keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
 }
 
@@ -2493,14 +2581,15 @@ sub format_table {
     # front of the lines, and the table has that much less of the width.
     # All the lines go by the header, with spaces for a list marker, as
     # the rows may be indented each in its own way.
-    s{^(?:\Q$TEXT_MARK\E.*(?:\n|\z))+|^(?<head>.*?)$ROW_MARK.*\n(?:.*?\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
+    s{^(?:\Q$TEXT_MARK\E.*(?:\n|\z))+|^(?:\Q$TEX_MARK\E.*(?:\n|\z))+|^(?<head>.*?)$ROW_MARK.*\n(?:.*?\e\[258m\g{2}\e\[m.*(?:\n|\z))+}{
         # The line of the table and the number of its lines, taken
         # before any other match is made: one made below would give
         # its own ${^MATCH} and $-[0].
         my $line  = 1 + (substr($_, 0, $-[0]) =~ tr/\n//);
         my($rows, $prefix) = (${^MATCH}, $+{head});
         my $lines = $rows =~ tr/\n//;
-        my $table = $rows =~ s/^\Q$TEXT_MARK\E//mg
+        my $table = $rows =~ s/^\Q$TEX_MARK\E//mg ? $rows
+            : $rows =~ s/^\Q$TEXT_MARK\E//mg
             # shown as written, and one line too when kept intact
             ? intact('table') ? join_text_table($rows) : $rows
             : format_rows($rows, $prefix);

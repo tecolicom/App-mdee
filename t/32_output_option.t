@@ -7,6 +7,10 @@ use File::Spec;
 use Encode qw(decode_utf8);
 use Text::ANSI::Fold::Util qw(ansi_width);
 
+use lib '.';
+use t::Full 'only';
+use t::Nup;
+
 # Skip tests on platforms without bash or with old bash
 BEGIN {
     my $bash_check = `bash --version 2>&1`;

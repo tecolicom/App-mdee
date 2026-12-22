@@ -8,6 +8,7 @@ use File::Temp qw(tempdir);
 use File::Path qw(make_path);
 
 use lib '.';
+use t::Full 'only';
 use t::Util;
 
 # image_types with mermaid and a mermaid_command whose name does not

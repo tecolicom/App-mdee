@@ -7,6 +7,7 @@ use open qw(:std :encoding(utf-8));
 use File::Temp qw(tempdir);
 
 use lib '.';
+use t::Full 'only';
 use t::Util;
 
 # image_types with mermaid: the diagrams of the fenced code blocks of

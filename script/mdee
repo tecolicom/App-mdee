@@ -357,8 +357,14 @@ show() {
 # The startup file of Getopt::EX (~/.config/mdee/mdeerc), read by the
 # getoptex command: its default options go before the command line,
 # and the options defined there are expanded, up to the first --.
-# Nothing is done without the getoptex command.
-if command -v getoptex >/dev/null 2>&1; then
+# Nothing is done without the getoptex command, nor when
+# GETOPTEX_NO_USER_SETTINGS stops it (1, * or a list of names), as nup
+# does: the arguments would come back as they are.
+no_user_settings() {
+    local env=${GETOPTEX_NO_USER_SETTINGS:-}
+    [[ $env == 1 || $env == '*' || " ${env//[[:space:],]/ } " == *" $1 "* ]]
+}
+if ! no_user_settings mdee && command -v getoptex >/dev/null 2>&1; then
     _rc_args=$(getoptex expand mdee -- "$@") || exit
     eval "set -- $_rc_args"
     unset _rc_args

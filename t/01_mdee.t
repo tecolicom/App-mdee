@@ -7,6 +7,10 @@ use File::Spec;
 use Encode qw(decode_utf8);
 use Text::ANSI::Fold::Util qw(ansi_width);
 
+use lib '.';
+use t::Full;
+use t::Nup;
+
 # Skip tests on platforms without bash or with old bash
 BEGIN {
     my $bash_check = `bash --version 2>&1`;
@@ -585,6 +589,7 @@ subtest 'share theme doubleline' => sub {
 	[ TERM_PROGRAM => 'Apple_Terminal' ], [ TERM_PROGRAM => 'tmux' ],
 	[ TERM_PROGRAM => 'unknown' ], [ VTE_VERSION => 5199 ],
     );
+    $#good = $#bad = 0 unless $FULL;
     like($h4->('', @$_), qr/4:2;1m#* ?Heading 4/, "double underline with @$_") for @good;
     unlike($h4->('', @$_), qr/4:2/, "no double underline with @$_") for @bad;
     unlike($h4->(''), qr/4:2/, 'no double underline without the variables');

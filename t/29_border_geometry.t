@@ -5,6 +5,7 @@ use File::Spec;
 use File::Temp qw(tempdir);
 
 use lib '.';
+use t::Full;
 use t::Util;
 
 BEGIN {
@@ -79,6 +80,7 @@ subtest 'NUP_OPTS' => sub {
 # it.  On a terminal of 171 columns made by script(1) (of BSD), in a
 # herdr pane of 172 columns inside the border.
 subtest 'herdr' => sub {
+    plan skip_all => 'AUTHOR_TESTING=1 runs this test' unless $FULL;
     plan skip_all => 'nup does not tell the width of a pane'
         unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
     plan skip_all => 'script of BSD is not available'

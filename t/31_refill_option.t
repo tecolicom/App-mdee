@@ -7,6 +7,10 @@ use File::Spec;
 use Encode qw(decode_utf8);
 use Text::ANSI::Fold::Util qw(ansi_width);
 
+use lib '.';
+use t::Full;
+use t::Nup;
+
 # Skip tests on platforms without bash or with old bash
 BEGIN {
     my $bash_check = `bash --version 2>&1`;
@@ -47,18 +51,17 @@ delete @ENV{qw(TERM_PROGRAM TERM_PROGRAM_VERSION)};
 $ENV{TERM} = 'xterm-256color' if ($ENV{TERM} // '') eq 'xterm-kitty';
 
 # --refill, --no-refill and -r, the modes, and the default.  Each run of
-# mdee takes some time: all the combinations are tried by the author, for
-# a release and in CI, and only some of them when it is installed.
-my $all = grep { $ENV{$_} } qw(AUTHOR_TESTING RELEASE_TESTING CI);
+# mdee takes some time: only some of the combinations are tried when it
+# is installed (t/Full.pm).
 
 subtest q(refill option) => sub {
     my $out = `COLUMNS=200 $mdee -n --refill $test_md 2>&1`;
     like($out, qr/^greple .*refill=commonmark/m, q(--refill passes refill=commonmark to the md module));
     # the default: commonmark when the lines are folded
     for ([ '', 1 ], [ '-f', 0 ],
-	 $all ? ([ '-p', 1 ], [ '-s cat', 1 ], [ '-s raw', 0 ], [ '--no-fold', 0 ], [ '-f --fold', 1 ]) : ()) {
+	 $FULL ? ([ '-p', 1 ], [ '-s cat', 1 ], [ '-s raw', 0 ], [ '--no-fold', 0 ], [ '-f --fold', 1 ]) : ()) {
 	my($opt, $on) = @$_;
-	for my $reverse ('', $all ? ('-r', '-rr') : ()) {
+	for my $reverse ('', $FULL ? ('-r', '-rr') : ()) {
 	    $out = `COLUMNS=200 $mdee -n $opt $reverse $test_md 2>&1`;
 	    my $name = "default with '$opt $reverse': ";
 	    ($reverse eq '-r' ? !$on : $on)
@@ -113,7 +116,7 @@ subtest q(refill option) => sub {
 	    print $fh "default[refill]=none\n";
 	}
 	for my $seq ('-r', '--refill -r', '--no-refill -r',
-		     $all ? ('--refill -r', '-r --refill', '--no-refill -r', '-r --no-refill',
+		     $FULL ? ('--refill -r', '-r --refill', '--no-refill -r', '-r --no-refill',
 		     '--refill -r --refill', '--no-refill -r -r', '-r -r', '-r -r -r',
 		     '-r --refill -r --no-refill -r', '--refill --no-refill -r') : ()) {
 	    my($given) = reverse grep { /^--/ } split ' ', $seq;

@@ -7,6 +7,7 @@ use Text::ANSI::Fold::Util qw(ansi_width);
 use File::Temp qw(tempfile tempdir);
 
 use lib '.';
+use t::Full;
 use t::Util;
 
 # refill=1 joins the lines that pandoc reports as one paragraph (list
@@ -178,7 +179,9 @@ code
 ```
 EOF
 
-for my $parser (@parsers) {
+# the parsers find the same paragraphs (t/10_blocks.t): the one which
+# is used is enough when it is installed
+for my $parser ($FULL ? @parsers : $parsers[0]) {
 note "refill_parser=$parser";
 my $config = "refill=1,refill_parser=$parser";
 

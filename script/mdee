@@ -40,7 +40,8 @@ Version 1.42
      -p  --plain            shortcut for --style=pager
          --[no-]fold        line folding (default: on)
          --[no-]refill[=#]  join paragraph lines: commonmark, breaks,
-                            qiita, zenn or none (default: none)
+                            qiita, zenn or none (default: commonmark
+                            when folding is on)
      -r                     reverse the default of --refill
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
@@ -86,7 +87,7 @@ Version 1.42
 
 =cut
 
-[[ $pod =~ Version\ +([0-9.]+) ]] && my_version=${BASH_REMATCH[1]}
+[[ $pod =~ Version\ +([0-9._]+) ]] && my_version=${BASH_REMATCH[1]}
 
 ##############################################################################
 # Utility functions
@@ -102,7 +103,7 @@ die() {
 # module uses, so that the check and the use agree
 check_refill() {
     perl -MApp::Greple::md::Blocks=available -e 'exit !available()' 2>/dev/null ||
-        die "--refill requires a Markdown parser: the Markdown::Perl or CommonMark module, or pandoc with the sourcepos extension (2.11.3 or later)"
+        die "paragraph refill (off by --no-refill) requires a Markdown parser: the Markdown::Perl or CommonMark module, or pandoc with the sourcepos extension (2.11.3 or later)"
 }
 
 # Check bash version (4.3+ required for getoptlong.sh)
@@ -657,11 +658,19 @@ done < <(uniq_array "${theme[@]}")
 # reverse of it, when given an odd number of times and neither
 # --refill nor --no-refill is given.  --no-refill unsets it, and
 # --refill with no value makes it empty.  The modes are those of
-# refill_mode in the md module; it is empty below for none.
+# refill_mode in the md module; it is empty below for none.  The
+# default is commonmark when the lines are folded; without folding a
+# paragraph would be one long line, as for a program which reads it.
 refill=${refill-none}
 _reverse=
 if [[ $refill == _ ]]; then
-    refill=${default[refill]:-none}
+    if [[ -v default[refill] ]]; then
+        refill=${default[refill]:-none}
+    elif [[ $fold ]]; then
+        refill=commonmark
+    else
+        refill=none
+    fi
     (( reverse_refill % 2 )) && _reverse=1
 fi
 case $refill in
@@ -1153,8 +1162,8 @@ mdee is a previewer for the author of a document, not a renderer for
 its readers.  The text is shown as it is written, and read as the
 renderers read it, so that what they will not show as intended is
 seen before it is published: emphasis follows the rules of
-CommonMark, the paragraphs of B<--refill> are those of a Markdown
-parser, and an image whose file is not found is marked.  Images and
+CommonMark, the lines of a paragraph found by a Markdown parser are
+joined (see B<--refill>), and an image whose file is not found is marked.  Images and
 Mermaid diagrams are shown below their lines, which stay as written.
 
 The same view is printed to PDF with C<-o file.pdf>.  See
@@ -1167,12 +1176,13 @@ renderer.  The idea was to show a C<.md> file as it is written, line
 for line, only made easier on the eyes with color: the Markdown is
 not interpreted or reformatted.  Some formatting has been added since
 because it made the text more readable: tables are aligned, long
-list items are folded, the default themes hide markup characters,
-and closing hashes are appended to lower-level headings.  With
-C<--refill>, the lines that a Markdown parser has found to be
-one paragraph are joined as well.  Everything else is still the
+lines are folded, the default themes hide markup characters,
+and closing hashes are appended to lower-level headings.  Since
+version 2, the lines that a Markdown parser has found to be one
+paragraph are joined as well, as the readers will see them;
+C<--no-refill> shows them line for line.  Everything else is still the
 source text.  This is why backslash escapes such as C<\*> are shown
-as written, and why C<--no-theme> gives back the original file, in
+as written, and why C<--no-theme --no-refill> gives back the original file, in
 color.
 
 For full Markdown rendering, many other viewers are available, such
@@ -1420,7 +1430,9 @@ item when folding is enabled.  I<MODE> tells which line breaks are kept:
 
 Only the hard line breaks: two or more spaces, a backslash or
 C<< <br> >> at the end of a line.  The others are joined, as CommonMark
-and the files on GitHub have them.  This is the mode without I<MODE>.
+and the files on GitHub have them.  This is the mode without I<MODE>, and
+the default when folding is enabled: with the styles C<nup>, C<pager> and
+C<cat>.
 
 =item C<breaks>
 
@@ -1434,15 +1446,15 @@ The same as C<breaks>, which is what Qiita and Zenn do.
 =item C<none>
 
 The lines are left as they are, the same as B<--no-refill>.  This is the
-default.
+default when folding is not enabled: with the styles C<filter> and
+C<raw>, and with B<--no-fold>.
 
 =back
 
-C<default[refill]> in the configuration file sets the default, with the
-name of a mode, or C<1> for C<commonmark>.  It can depend on where
+C<default[refill]> in the configuration file sets the default for all
+styles, with the name of a mode, or C<1> for C<commonmark>.  It can depend on where
 B<mdee> is run:
 
-    default[refill]=commonmark
     case $PWD in
         */zenn*) default[refill]=zenn ;;
     esac
@@ -2516,8 +2528,8 @@ original heading color.
 
 With C<--refill>, the added lines are not counted, so paragraphs below
 the h1 headings may not be folded properly by this module.  The text
-itself does not change.  For this reason, this theme turns off
-C<default[refill]> in the configuration file; C<--refill> given on the
+itself does not change.  For this reason, this theme turns off the
+default of C<--refill>, that of the configuration file too; C<--refill> given on the
 command line still works.
 
 =item C<widen>
@@ -2611,7 +2623,7 @@ This is a shell script that can set defaults and override colors
     default[style]=pager             # set default style
     default[width]=170               # set default output width
     default[fold_width]=80           # set default fold width
-    default[refill]=commonmark       # join paragraph lines
+    default[refill]=none             # do not join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
     default[border_style]=frame:rbc  # set default border style
@@ -2634,7 +2646,7 @@ The C<default> associative array supports the following keys:
 
 =item C<default[fold_width]> - Corresponds to C<--fold-width> (e.g., C<80>)
 
-=item C<default[refill]> - Corresponds to C<--refill> (e.g., C<commonmark>, C<qiita>; C<1> is C<commonmark>)
+=item C<default[refill]> - Corresponds to C<--refill> (e.g., C<none>, C<qiita>; C<1> is C<commonmark>)
 
 =item C<default[lateral]> - Corresponds to C<--lateral> (C<1> to enable)
 

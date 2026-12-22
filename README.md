@@ -21,7 +21,8 @@ Version 1.42
      -p  --plain            shortcut for --style=pager
          --[no-]fold        line folding (default: on)
          --[no-]refill[=#]  join paragraph lines: commonmark, breaks,
-                            qiita, zenn or none (default: none)
+                            qiita, zenn or none (default: commonmark
+                            when folding is on)
      -r                     reverse the default of --refill
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
@@ -92,8 +93,8 @@ mdee is a previewer for the author of a document, not a renderer for
 its readers.  The text is shown as it is written, and read as the
 renderers read it, so that what they will not show as intended is
 seen before it is published: emphasis follows the rules of
-CommonMark, the paragraphs of **--refill** are those of a Markdown
-parser, and an image whose file is not found is marked.  Images and
+CommonMark, the lines of a paragraph found by a Markdown parser are
+joined (see **--refill**), and an image whose file is not found is marked.  Images and
 Mermaid diagrams are shown below their lines, which stay as written.
 
 The same view is printed to PDF with `-o file.pdf`.  See
@@ -106,12 +107,13 @@ renderer.  The idea was to show a `.md` file as it is written, line
 for line, only made easier on the eyes with color: the Markdown is
 not interpreted or reformatted.  Some formatting has been added since
 because it made the text more readable: tables are aligned, long
-list items are folded, the default themes hide markup characters,
-and closing hashes are appended to lower-level headings.  With
-`--refill`, the lines that a Markdown parser has found to be
-one paragraph are joined as well.  Everything else is still the
+lines are folded, the default themes hide markup characters,
+and closing hashes are appended to lower-level headings.  Since
+version 2, the lines that a Markdown parser has found to be one
+paragraph are joined as well, as the readers will see them;
+`--no-refill` shows them line for line.  Everything else is still the
 source text.  This is why backslash escapes such as `\*` are shown
-as written, and why `--no-theme` gives back the original file, in
+as written, and why `--no-theme --no-refill` gives back the original file, in
 color.
 
 For full Markdown rendering, many other viewers are available, such
@@ -339,7 +341,9 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
 
         Only the hard line breaks: two or more spaces, a backslash or
         `<br>` at the end of a line.  The others are joined, as CommonMark
-        and the files on GitHub have them.  This is the mode without _MODE_.
+        and the files on GitHub have them.  This is the mode without _MODE_, and
+        the default when folding is enabled: with the styles `nup`, `pager` and
+        `cat`.
 
     - `breaks`
 
@@ -353,13 +357,13 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     - `none`
 
         The lines are left as they are, the same as **--no-refill**.  This is the
-        default.
+        default when folding is not enabled: with the styles `filter` and
+        `raw`, and with **--no-fold**.
 
-    `default[refill]` in the configuration file sets the default, with the
-    name of a mode, or `1` for `commonmark`.  It can depend on where
+    `default[refill]` in the configuration file sets the default for all
+    styles, with the name of a mode, or `1` for `commonmark`.  It can depend on where
     **mdee** is run:
 
-        default[refill]=commonmark
         case $PWD in
             */zenn*) default[refill]=zenn ;;
         esac
@@ -1363,8 +1367,8 @@ is applied in order as a transformation of the default.
 
     With `--refill`, the added lines are not counted, so paragraphs below
     the h1 headings may not be folded properly by this module.  The text
-    itself does not change.  For this reason, this theme turns off
-    `default[refill]` in the configuration file; `--refill` given on the
+    itself does not change.  For this reason, this theme turns off the
+    default of `--refill`, that of the configuration file too; `--refill` given on the
     command line still works.
 
 - `widen`
@@ -1451,7 +1455,7 @@ This is a shell script that can set defaults and override colors
     default[style]=pager             # set default style
     default[width]=170               # set default output width
     default[fold_width]=80           # set default fold width
-    default[refill]=commonmark       # join paragraph lines
+    default[refill]=none             # do not join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
     default[border_style]=frame:rbc  # set default border style
@@ -1467,7 +1471,7 @@ The `default` associative array supports the following keys:
 - `default[style]` - Corresponds to `--style` (e.g., `pager`, `cat`)
 - `default[width]` - Corresponds to `--width` (e.g., `170`)
 - `default[fold_width]` - Corresponds to `--fold-width` (e.g., `80`)
-- `default[refill]` - Corresponds to `--refill` (e.g., `commonmark`, `qiita`; `1` is `commonmark`)
+- `default[refill]` - Corresponds to `--refill` (e.g., `none`, `qiita`; `1` is `commonmark`)
 - `default[lateral]` - Corresponds to `--lateral` (`1` to enable)
 - `default[keep]` - Corresponds to `--keep` (e.g., `table=all`)
 - `default[pane_width]` - Corresponds to `--pane-width` (e.g., `100`)

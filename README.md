@@ -31,7 +31,8 @@ Version 1.42
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
          --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
                             heading-with=N (lines after a heading)
-                            (default: table=head,heading-with=1)
+                            item-with=N (lines after a list item)
+                            (default: table=head,heading-with=1,item-with=1)
          --cat-v            visualize whitespace via cat-v
          --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
@@ -471,7 +472,9 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     that a pane does not end inside it.  The block goes to the next pane
     when that part does not fit in the rest of the pane.  The option can
     be repeated, and the settings can be joined by commas:
-    `--keep table=all,heading-with=3`.
+    `--keep table=all,heading-with=3`.  It has an effect only when the
+    output is divided into pages: not in a single column which goes to the
+    pager without pages (see `--nup`), nor without nup or with `--cat-v`.
 
     `table` takes these values of _WHAT_ (default: `head`):
 
@@ -494,8 +497,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
         The whole table.  A table longer than a pane is laid out as lines,
         and may be divided anywhere.
 
-    This has an effect only when tables are kept intact: with nup, when
-    folding and table formatting are on, and without `--cat-v`.
+    This has an effect only when folding and table formatting are on.
 
     `heading-with` takes the number of lines of text after a heading that
     are kept in one pane with it (default: 1), or all of them when they
@@ -505,7 +507,13 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     image follows the heading, it is what is kept in one pane of it, and
     headings in a row are kept together.  An image which would fill a pane
     is made lower, for the headings before it.  `heading-with=0` keeps
-    nothing.  This has an effect with nup, and without `--cat-v`.
+    nothing.
+
+    `item-with` does the same for a list item and its description (default:
+    1): an item of one line, followed by an empty line and an indented text,
+    as an option in a manual converted to Markdown.  So it does for a term
+    of a definition list and its first definition after an empty line.  An
+    item which is folded in lines is not kept with its description.
 
     `default[keep]` in the configuration file gives the settings of the
     types not given on the command line: `default[keep]=table=all`.

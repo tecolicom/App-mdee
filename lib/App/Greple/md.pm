@@ -299,7 +299,12 @@ Available parameters:
                     keep.heading-with: the number of lines of text kept
                     with a heading before them (default: 0, none); it
                     is told to ansicolumn by an OSC sequence at the
-                    start of the heading
+                    start of the heading.
+                    keep.item-with: the same for a list item of one
+                    line and its description, indented after an
+                    empty line, and for the term of a definition
+                    list and its first definition after an empty
+                    line; an item folded in lines is not kept
     image_types     types of images to show, separated by colons:
                     png, jpeg and gif; the rows of an image are put
                     below a line which is an image, and its data is
@@ -795,7 +800,7 @@ my $config = Getopt::EX::Config->new(
     table_boundary  => 'word',   # fold boundary in wrapped cells
     table_linebreak => 'all',    # line break (kinsoku) mode in wrapped cells
     intact          => '',       # parts kept intact by ansicolumn --intact (table, image)
-    keep            => { table => 'head', "heading-with" => 0 },  # what is kept in one pane, per type of block
+    keep            => { table => 'head', "heading-with" => 0, "item-with" => 0 },  # what is kept in one pane, per type of block
     note            => { error => "shadow-box", source => "box" },  # border style of the notes, per kind
     image_types     => '',       # types of images shown, colon separated (png:jpeg:gif)
     image_rows      => 0,        # rows that an image may take (0: those of the terminal but four)
@@ -1061,7 +1066,8 @@ my @protected;
 my($PS, $PE) = ("\e[256m", "\e[m");     # protect start/end markers
 my $PR = qr/\e\[256m(\d+)\e\[m/;       # protect restore pattern
 my($OS, $OE) = ("\e]8;;", "\e\\");      # OSC 8 start/end markers
-my $HEADING_MARK = "\e]2674;need\e\\";  # replaced by heading_needs()
+my $HEADING_MARK = "\e]2674;need\e\\";  # replaced by keep_needs()
+my $ITEM_MARK    = "\e]2674;item\e\\";  # the same, for a list item
 
 sub protect {
     my $text = shift;
@@ -1703,6 +1709,22 @@ my %colorize = (
     blockquotes => Step(blockquote => sub {
         s/^( {0,3})((?:>\h?)+)(.*)$/$1 . md_color('blockquote', $2) . $3/mge;
     }),
+
+    # A list item of one line with its description below, indented after
+    # an empty line, as an option in a manual, is marked for keep_needs(),
+    # and so is a term with its first definition after an empty line
+    # (one on the next line is a paragraph with the term to ansicolumn).
+    # A code block or a comment, a placeholder here, is not a term.
+    items => Step(sub {
+        $config->{keep}{"item-with"} or return;
+        s{^(?=(\h*)(?:[*+-]|(?:\d+|\#)[.)])\h+\S.*\n(?:\h*\n)+\g{1}\h{2,}\S)}{$ITEM_MARK}mg;
+        s{
+            (?:\A|(?<=\n\n)) (?![ ]{0,2}(?:\e\[[\d:;]*[mK])*[:~])
+            (?=(\S[^\n]*)\n\n[ ]{0,2}(?:\e\[[\d:;]*[mK])*[:~](?:\e\[[\d;]*[mK])*\h)
+        }{
+            restore($1) =~ /\n/ ? '' : $ITEM_MARK
+        }xge;
+    }),
 );
 
 #
@@ -1716,7 +1738,7 @@ my @protect_steps = qw(front_matter code_blocks comments image_blocks image_link
 my @inline_steps  = qw(inline_code horizontal_rules bold_italic bold italic strike);
 
 # Always last
-my @final_steps   = qw(definitions blockquotes);
+my @final_steps   = qw(definitions blockquotes items);
 
 sub build_pipeline {
     my $hm = $config->{heading_markup};
@@ -2063,7 +2085,7 @@ sub begin {
     mark_line_breaks() if $config->{table};
     colorize()     if $config->{colorize};
     format_table() if $config->{table};
-    heading_needs() if $config->{keep}{"heading-with"};
+    keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
 }
 
 # A heading is kept with what follows it: the lines it needs in the pane
@@ -2079,14 +2101,27 @@ sub begin {
 # folded by ansicolumn, which takes care of it: the heading goes with
 # the first line of a paragraph which is not left at the bottom of a
 # pane.  A heading after a heading needs the lines of that, too.
-sub heading_needs {
-    my $keep = $config->{keep}{"heading-with"};
-    $keep =~ /^[0-9]+$/
-        or die "keep.heading-with: number of lines expected, not '$keep'\n";
+#
+# A list item with $ITEM_MARK is kept with its description in the same
+# way (keep.item-with).  One which is to be folded is not: the sequence
+# at its start would keep --fold-by from folding it, and the number of
+# its lines is not known here.
+sub keep_needs {
+    my %keep = map { $_ => $config->{keep}{$_} } qw(heading-with item-with);
+    for (sort keys %keep) {
+        $keep{$_} =~ /^[0-9]+$/
+            or die "keep.$_: number of lines expected, not '$keep{$_}'\n";
+    }
     my @lines = split /\n/, $_, -1;
     my @need;
     for my $i (reverse 0 .. $#lines) {
-        $lines[$i] =~ /^\Q$HEADING_MARK/ or next;
+        # a heading taken as a term has both
+        my $item = $lines[$i] =~ s/^\Q$ITEM_MARK//;
+        my $type = $lines[$i] =~ s/^\Q$HEADING_MARK// ? 'heading-with'
+                 : $item ? 'item-with' : next;
+        next if $type eq 'item-with' and $config->{fold}
+            and ansi_width($lines[$i]) > $config->{fold_width};
+        my $keep = $keep{$type};
         my $next = $i + 1;
         $next++ while $next < @lines and $lines[$next] !~ /\S/;
         my $need = 0;
@@ -2104,8 +2139,7 @@ sub heading_needs {
             };
             $need = $need[$i] = $next - $i + $text;
         }
-        my $osc = $need ? "\e]2674;need=$need\e\\" : '';
-        $lines[$i] =~ s/^\Q$HEADING_MARK/$osc/;
+        $lines[$i] = "\e]2674;need=$need\e\\$lines[$i]" if $need;
     }
     $_ = join "\n", @lines;
 }

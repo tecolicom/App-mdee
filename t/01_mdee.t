@@ -699,6 +699,10 @@ subtest q(keep option) => sub {
     unlike($greple->('--keep heading-with=0'), qr/keep\.heading-with/, q(--keep heading-with=0: not passed));
     unlike($greple->('--no-nup'), qr/keep\.heading-with/, q(keep.heading-with is not passed without nup));
     unlike($greple->('--cat-v'), qr/keep\.heading-with/, q(keep.heading-with is not passed with --cat-v));
+    like($greple->(), qr/keep\.item-with=1\b/, q(a list item is kept with its description by default));
+    like($greple->('--keep item-with=3'), qr/keep\.item-with=3\b/, q(--keep item-with=3));
+    unlike($greple->('--keep item-with=0'), qr/keep\.item-with/, q(--keep item-with=0: not passed));
+    unlike($greple->('--cat-v'), qr/keep\.item-with/, q(keep.item-with is not passed with --cat-v));
     like(scalar `$mdee -n --keep heading-with=x $test_md 2>&1`, qr/--keep: heading-with=N, a number of lines, expected/,
 	 q(--keep heading-with=x is rejected));
 

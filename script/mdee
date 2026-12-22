@@ -1536,21 +1536,20 @@ left out when the table does not fit the width with them.
 
 =item B<--keep> I<TYPE>=I<WHAT>[,...]
 
-Tell what of a block of the I<TYPE> is kept in one pane of nup, so
-that a pane does not end inside it.  The block goes to the next pane
-when that part does not fit in the rest of the pane.  The option can
-be repeated, and the settings can be joined by commas:
-C<--keep table=all,heading-with=3>.  It has an effect only when the
-output is divided into pages: not in a single column which goes to the
-pager without pages (see C<--nup>), nor without nup or with C<--cat-v>.
+Keep a part of the text in one pane of nup.  When it does not fit in the
+rest of the pane, it goes to the next pane.  There are three types:
 
-C<table> takes these values of I<WHAT> (default: C<head>):
+=over 4
+
+=item C<table>=C<none>|C<row>|C<head>|C<all> (default: C<head>)
+
+A table, when folding and table formatting are on.
 
 =over 4
 
 =item C<none>
 
-Nothing: a pane may end between any two lines of a table.
+Nothing: a pane may end between any two lines.
 
 =item C<row>
 
@@ -1564,31 +1563,60 @@ C<3line> and C<simple>, the last row and the rule below it.
 
 =item C<all>
 
-The whole table.  A table longer than a pane is laid out as lines,
-and may be divided anywhere.
+The whole table.  A table longer than a pane may be divided anywhere.
 
 =back
 
-This has an effect only when folding and table formatting are on.
+=item C<heading-with>=I<N> (default: 1)
 
-C<heading-with> takes the number of lines of text after a heading that
-are kept in one pane with it (default: 1), or all of them when they
-are fewer, so that a heading is not left alone at the bottom of a pane.
-The first line of a paragraph which goes on in the next pane is not
-left there either, and the heading goes with it.  When a table or an
-image follows the heading, it is what is kept in one pane of it, and
-headings in a row are kept together.  An image which would fill a pane
-is made lower, for the headings before it.  C<heading-with=0> keeps
+A heading and the first I<N> lines of the text after it.  C<0> keeps
 nothing.
 
-C<item-with> does the same for a list item and its description (default:
-1): an item of one line, followed by an empty line and an indented text,
-as an option in a manual converted to Markdown.  So it does for a term
-of a definition list and its first definition after an empty line.  An
-item which is folded in lines is not kept with its description.
+=over 4
+
+=item *
+
+Headings in a row are kept together.
+
+=item *
+
+With a table or an image after the heading, the part of it which is kept
+in one pane is kept with the heading.  An image which would fill a pane
+is made lower to leave room for the heading.
+
+=item *
+
+When the first line of a paragraph would be alone at the bottom of a
+pane, it goes to the next pane, and the heading goes with it.
+
+=back
+
+=item C<item-with>=I<N> (default: 1)
+
+A list item and the first I<N> lines of its description, as an option in
+a manual converted to Markdown.  C<0> keeps nothing.  They are these two
+forms, with an empty line between:
+
+    - item              term
+
+        description     : definition
+
+An item which is folded in lines is not kept with its description.
+
+=back
+
+The option can be repeated, and the settings can be joined by commas:
+
+    mdee --keep table=all,heading-with=3 file.md
 
 C<default[keep]> in the configuration file gives the settings of the
-types not given on the command line: C<default[keep]=table=all>.
+types not given on the command line:
+
+    default[keep]=table=all,heading-with=3
+
+This option has an effect only when the output is divided into pages: not
+in a single column which goes to the pager without pages (see C<--nup>),
+nor without nup or with C<--cat-v>.
 
 =item B<--cat-v>
 

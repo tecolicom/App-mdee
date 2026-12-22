@@ -468,55 +468,67 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
 
 - **--keep** _TYPE_=_WHAT_\[,...\]
 
-    Tell what of a block of the _TYPE_ is kept in one pane of nup, so
-    that a pane does not end inside it.  The block goes to the next pane
-    when that part does not fit in the rest of the pane.  The option can
-    be repeated, and the settings can be joined by commas:
-    `--keep table=all,heading-with=3`.  It has an effect only when the
-    output is divided into pages: not in a single column which goes to the
-    pager without pages (see `--nup`), nor without nup or with `--cat-v`.
+    Keep a part of the text in one pane of nup.  When it does not fit in the
+    rest of the pane, it goes to the next pane.  There are three types:
 
-    `table` takes these values of _WHAT_ (default: `head`):
+    - `table`=`none`|`row`|`head`|`all` (default: `head`)
 
-    - `none`
+        A table, when folding and table formatting are on.
 
-        Nothing: a pane may end between any two lines of a table.
+        - `none`
 
-    - `row`
+            Nothing: a pane may end between any two lines.
 
-        The lines of a row, which has more than one line when a cell is
-        wrapped.
+        - `row`
 
-    - `head`
+            The lines of a row, which has more than one line when a cell is
+            wrapped.
 
-        Also the header, the rule below it and the first row, and with
-        `3line` and `simple`, the last row and the rule below it.
+        - `head`
 
-    - `all`
+            Also the header, the rule below it and the first row, and with
+            `3line` and `simple`, the last row and the rule below it.
 
-        The whole table.  A table longer than a pane is laid out as lines,
-        and may be divided anywhere.
+        - `all`
 
-    This has an effect only when folding and table formatting are on.
+            The whole table.  A table longer than a pane may be divided anywhere.
 
-    `heading-with` takes the number of lines of text after a heading that
-    are kept in one pane with it (default: 1), or all of them when they
-    are fewer, so that a heading is not left alone at the bottom of a pane.
-    The first line of a paragraph which goes on in the next pane is not
-    left there either, and the heading goes with it.  When a table or an
-    image follows the heading, it is what is kept in one pane of it, and
-    headings in a row are kept together.  An image which would fill a pane
-    is made lower, for the headings before it.  `heading-with=0` keeps
-    nothing.
+    - `heading-with`=_N_ (default: 1)
 
-    `item-with` does the same for a list item and its description (default:
-    1): an item of one line, followed by an empty line and an indented text,
-    as an option in a manual converted to Markdown.  So it does for a term
-    of a definition list and its first definition after an empty line.  An
-    item which is folded in lines is not kept with its description.
+        A heading and the first _N_ lines of the text after it.  `0` keeps
+        nothing.
+
+        - Headings in a row are kept together.
+        - With a table or an image after the heading, the part of it which is kept
+        in one pane is kept with the heading.  An image which would fill a pane
+        is made lower to leave room for the heading.
+        - When the first line of a paragraph would be alone at the bottom of a
+        pane, it goes to the next pane, and the heading goes with it.
+
+    - `item-with`=_N_ (default: 1)
+
+        A list item and the first _N_ lines of its description, as an option in
+        a manual converted to Markdown.  `0` keeps nothing.  They are these two
+        forms, with an empty line between:
+
+            - item              term
+
+                description     : definition
+
+        An item which is folded in lines is not kept with its description.
+
+    The option can be repeated, and the settings can be joined by commas:
+
+        mdee --keep table=all,heading-with=3 file.md
 
     `default[keep]` in the configuration file gives the settings of the
-    types not given on the command line: `default[keep]=table=all`.
+    types not given on the command line:
+
+        default[keep]=table=all,heading-with=3
+
+    This option has an effect only when the output is divided into pages: not
+    in a single column which goes to the pager without pages (see `--nup`),
+    nor without nup or with `--cat-v`.
 
 - **--cat-v**
 

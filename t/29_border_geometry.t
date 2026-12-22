@@ -40,6 +40,31 @@ subtest 'border style' => sub {
     is fold_width('-w 80 -C2 --runin=2'), 34, 'the run-in given';
 };
 
+# default[border_style] of config.sh: the style of a border which is
+# drawn, not to draw one around a single pane
+subtest 'default[border_style]' => sub {
+    plan skip_all => 'nup does not tell the width of a pane'
+        unless (`nup -w80 -C2 --geometry 2>/dev/null </dev/null` // '') =~ /.* inset=.* span=\d+/;
+    local $ENV{XDG_CONFIG_HOME} = tempdir(CLEANUP => 1);
+    mkdir "$ENV{XDG_CONFIG_HOME}/mdee" or die;
+    open my $fh, '>', "$ENV{XDG_CONFIG_HOME}/mdee/config.sh" or die;
+    print $fh "default[border_style]=c-box\n";
+    close $fh;
+    is fold_width('-w 80 -C2'), 29, 'two panes: the style of the config';
+    is fold_width('-w 80 -C2 --bs=frame:rbc'), 33, '--bs overrides it';
+    is fold_width('-w 80 -C1'), 76, 'one pane: no border';
+    is fold_width('-w 80 -C1 --bs=frame:rbc'), 73, 'one pane with --bs: the border';
+    # what is drawn: the last --bs given to nup is taken
+    my $corner = qr/[\x{250c}\x{256d}\x{250f}]/;
+    my $drawn = sub {
+        my $out = `PAGER=cat $mdee --mode=light @_ $test_md 2>&1`;
+        utf8::decode($out);
+        (split /\n/, $out)[0];
+    };
+    unlike $drawn->('-w 80 -C1'), $corner, 'one pane: no border drawn';
+    like $drawn->('-w 80 -C1 --bs=box'), $corner, 'one pane with --bs: drawn';
+};
+
 # The settings of the user for nup do not change the geometry: NUP_OPTS
 # is cleared before nup is asked
 subtest 'NUP_OPTS' => sub {

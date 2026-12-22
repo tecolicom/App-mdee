@@ -164,6 +164,9 @@ The `default` associative array supports:
 | `default[base_color]` | `--base-color` | `DarkCyan` |
 | `default[lateral]` | `--lateral` | `1` |
 | `default[keep]` | `--keep` | `table=all` |
+| `default[border_style]` | `--border-style` | `frame:rbc` |
+
+`default[border_style]` is the style of a border which is drawn: a single pane that goes to the pager has none with it, while `--bs` (also from the startup file) draws one there. It is put in `pass_nup` before nup is asked the geometry.
 
 `--lateral` and `default[lateral]` are both left out with `-o`, which writes the pages as without it (as nup does); `default[lateral]` is also left out where nup cannot make the row (`-w`, rows, PDF; with `--parallel`, App::nup 1.17 puts the files side by side in one row), while `-L` given with `-w` is an error; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
 

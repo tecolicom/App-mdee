@@ -873,6 +873,9 @@ bold text, etc.).
 
     Set the border style.  Default is the one of [nup(1)](https://metacpan.org/pod/App%3A%3Anup), and `none`
     when only one column fits and the pages go to the pager.
+    `default[border_style]` in the configuration file gives the style used
+    without this option; unlike the option, it does not draw the border when
+    only one column fits.
 
 - **--**\[**no-**\]**page-number**
 
@@ -1402,6 +1405,7 @@ This is a shell script that can set defaults and override colors
     default[refill]=1                # join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
+    default[border_style]=frame:rbc  # set default border style
     default[base_color]=DarkCyan     # set default base color
 
 A value which has spaces or characters special to the shell, as `<`,
@@ -1419,6 +1423,7 @@ The `default` associative array supports the following keys:
 - `default[keep]` - Corresponds to `--keep` (e.g., `table=all`)
 - `default[pane_width]` - Corresponds to `--pane-width` (e.g., `100`)
 - `default[pane]` - Corresponds to `--pane` (e.g., `2` or `2,2`)
+- `default[border_style]` - Corresponds to `--border-style` (e.g., `frame:rbc`), but a single column has no border
 - `default[base_color]` - Corresponds to `--base-color` (e.g., `DarkCyan`)
 
 `default[refill]` and `default[lateral]` are on with any value,

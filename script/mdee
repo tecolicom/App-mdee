@@ -381,6 +381,17 @@ if [[ ! $_theme_specified ]] && [[ ${default[theme]:-} ]]; then
     IFS=, read -ra theme <<< "${default[theme]}"
 fi
 
+# The border style: explicit option > config default.  It is given to
+# nup before the geometry is asked, which depends on it.  The config
+# default is the style of a border which is drawn, and does not draw one
+# around a single pane (see _single below), as the option does.
+_bs_given=
+if [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]]; then
+    _bs_given=1
+elif [[ ${default[border_style]:-} ]]; then
+    pass_nup+=("--border-style=${default[border_style]}")
+fi
+
 # Output device and file (see nup(1)): a paper, as a4 or a4p, takes the
 # place of the terminal, and a file name ending with .pdf is enough to
 # choose it.  nup knows which it is and how many columns a sheet has
@@ -583,7 +594,7 @@ _single= _no_border=
 if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} ]] \
     && [[ ! $_paper && ! $output ]]; then
     _single=1
-    [[ " ${pass_nup[*]} " =~ \ --(bs|border-style)[\ =] ]] || _no_border=1
+    [[ $_bs_given ]] || _no_border=1
     [[ $_tty_total ]] && _total=$_tty_total
 fi
 
@@ -1955,6 +1966,9 @@ columns is given by C<--pane> or C<--parallel>.
 
 Set the border style.  Default is the one of L<nup(1)|App::nup>, and C<none>
 when only one column fits and the pages go to the pager.
+C<default[border_style]> in the configuration file gives the style used
+without this option; unlike the option, it does not draw the border when
+only one column fits.
 
 =item B<-->[B<no->]B<page-number>
 
@@ -2518,6 +2532,7 @@ This is a shell script that can set defaults and override colors
     default[refill]=1                # join paragraph lines
     default[lateral]=1               # all pages in one row
     default[keep]=table=all          # a table in one pane
+    default[border_style]=frame:rbc  # set default border style
     default[base_color]=DarkCyan     # set default base color
 
 A value which has spaces or characters special to the shell, as C<< < >>,
@@ -2546,6 +2561,8 @@ The C<default> associative array supports the following keys:
 =item C<default[pane_width]> - Corresponds to C<--pane-width> (e.g., C<100>)
 
 =item C<default[pane]> - Corresponds to C<--pane> (e.g., C<2> or C<2,2>)
+
+=item C<default[border_style]> - Corresponds to C<--border-style> (e.g., C<frame:rbc>), but a single column has no border
 
 =item C<default[base_color]> - Corresponds to C<--base-color> (e.g., C<DarkCyan>)
 

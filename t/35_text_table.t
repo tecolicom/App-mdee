@@ -9,9 +9,9 @@ use lib '.';
 use t::Util;
 use App::Greple::md;
 
-# The simple, multiline and grid tables of pandoc are shown as they are
-# written: not joined, not folded, and with their marks, for a column out
-# of line to be seen.
+# The simple and multiline tables of pandoc are formatted as the pipe
+# tables are.  A grid table, and the others with table=0, are shown as they
+# are written: not joined, not folded, and with their marks.
 
 my $simple = <<'END';
   Right     Left     *Center*   Default
@@ -60,12 +60,7 @@ my @table = (
 
 # the lines found, as ranges
 sub found {
-    my %l = App::Greple::md::text_tables($_[0]);
-    my @r;
-    for my $n (sort { $a <=> $b } keys %l) {
-	if (@r and $r[-1][1] == $n - 1) { $r[-1][1] = $n } else { push @r, [ $n, $n ] }
-    }
-    join ' ', map { "$_->[0]-$_->[1]" } @r;
+    join ' ', map { "$_->{first}-$_->{last}" } App::Greple::md::text_tables($_[0]);
 }
 
 for (@table) {
@@ -75,6 +70,7 @@ for (@table) {
     is(found("para\n\n$text" =~ s/\n/\r\n/gr), '3-' . ($n + 2), "$name: found in a CRLF file");
 }
 is(found("$simple\n$no_header\n$grid"), '1-4 6-9 11-16', 'one after another');
+is(found("$multiline: cap\n"), '1-9', 'a caption right below');
 for (
     [ 'a rule',                  "a\n\n---- ----\n\nb\n" ],
     [ 'no line to close it',     "a\n\n---- ----\nb\nc\n" ],
@@ -102,20 +98,71 @@ sub show {
 my $all  = join "\n", map { $_->[1] } @table;
 my $long = "word word word word word word word\nword word word\n";
 my $fold = "fold=1,fold_width=20,table_width=20,omit=escape";
-for my $c ("$fold,refill=1", $fold, "$fold,refill=1,table=0") {
-    is(show($c, "$all"), $all, "as written: $c");
+for my $c ("$fold,refill=1", $fold) {
+    is(show("$c,table=0", $all), $all, "as written: $c,table=0");
+    is(show($c, $grid), $grid, "grid: $c");
 }
-my $pipe = "| a | b |\n|---|---|\n| 1 | 2 |\n";
-my $out = show("$fold,refill=1,rule=0,intact=table", "$long\n$pipe\n$simple\n$long\n$multiline\n: cap\n");
-is($out =~ tr/\n//, 3 + 1 + 1 + 1 + 1 + 1 + 3 + 1 + 1 + 1 + 1, 'intact=table: a line for each table')
-    or diag $out;
-my %group = map { $_ => [ show("intact=table,keep.table=$_", "$simple\n$multiline\n$grid") =~ /^([^\x1f\n]*)/mg ] } qw(none head all);
-is_deeply([ map { tr/\x1d// } grep { length } @{$group{none}} ], [ 0, 0, 0 ], 'keep.table=none');
-is_deeply([ map { tr/\x1d// } grep { length } @{$group{head}} ], [ 2, 4, 3 ], 'keep.table=head: to the first row');
-is_deeply([ map { tr/\x1d// } grep { length } @{$group{all}} ],
-	  [ map { tr/\n// - 1 } $simple, $multiline, $grid ], 'keep.table=all');
+my $out = show("$fold,refill=1,intact=table", "$long\n$grid\n$long\n: cap\n");
+is($out =~ tr/\n//, 3 + 1 + 1 + 1 + 3 + 1 + 1, 'grid, intact=table: one line');
 $out =~ tr/\x1d\x1f/\n\n/;
-like($out, qr/\Q$_\E/, 'intact=table: the lines as written') for $simple, $multiline;
+like($out, qr/\Q$grid\E/, 'grid, intact=table: the lines as written');
 is(scalar(() = $out =~ /^word word word word$/mg), 4, 'the paragraphs are joined and folded') or diag $out;
+for ([ none => 0 ], [ head => 3 ], [ all => 5 ]) {
+    my($keep, $n) = @$_;
+    is(show("intact=table,keep.table=$keep", $grid) =~ tr/\x1d//, $n, "grid, keep.table=$keep");
+}
+
+# The rows of a pipe table made of the others
+sub rows {
+    my($text) = @_;
+    my($t) = App::Greple::md::text_tables($text);
+    join "\n", App::Greple::md::aligned_rows($t->{rule} - $t->{first}, (split /\n/, $text)[$t->{first} - 1 .. $t->{last} - 1]);
+}
+is(rows($simple), <<'END' =~ s/\n\z//r, 'simple: the cells and the alignment');
+| Right | Left | *Center* | Default |
+|-:|-|-:|-|
+| 12 | **12** | `12` | 12 |
+| 123 | 123 | 12\* | 123 |
+END
+is(rows($simple =~ s/^/ /mgr), rows($simple), 'with an indent');
+is(rows($no_header), "|-|-|\n| 日本語 | abc |\n| 漢字 | def |", 'no header');
+is(rows($multiline), <<'END' =~ s/\n\z//r, 'multiline: the lines of a cell are joined');
+| Centered Header | Default Aligned |
+|:-:|-|
+| First | Example of a row in two lines. |
+| Second | - another one |
+END
+is(rows($multiline_no_header), <<'END' =~ s/\n\z//r, 'multiline without a header');
+|:-:|-|
+| First | Example of a row in two lines. |
+| Second | another one |
+END
+for ("a    b\n---- ----\n漢字）x\n\n", "a    b\n---- ----\nabcdefg x\n\n", "abcdef f\n---- ----\na    b\n\n",
+     "abc 漢字\n---- ----\na    b\n\n") {
+    is(rows($_), '', 'a text over a border: no rows');
+    is(show('refill=1', $_), $_, 'a text over a border: as written');
+}
+is(rows("abcd b\n---  ----\n漢字 x\n\n"), "| abcd | b |\n|-|-|\n| 漢字 | x |", 'a text wider than the dashes');
+is(rows("a    b\n---- ----\nabcde f\n\n"), "| a | b |\n|-|-|\n| abcde | f |", 'a text to the border');
+is(rows("----------\na    b\n---- -----\nx    あ\n     い\n\ny    c\\\n     d\n----------\n"),
+   "| a | b |\n|-|-|\n| x | あい |\n| y | c\\\x{2028}d |", 'no space between wide characters, and a break');
+
+is(show('refill=1,rule=0', "a\nb\n\n$multiline\nc\nd\n\n| x | y |\n|---|---|\n\ne\nf\n") =~ s/\h+$//mgr, <<'END', 'formatted, and the text below joined');
+a b
+
+ Centered Header| Default Aligned
+----------------|-------------------------------
+      First     | Example of a row in two lines.
+     Second     | - another one
+
+c d
+
+ x| y
+--|--
+
+e f
+END
+is(show('rule=0', "a    b\n---- ----\nx|y  \\|\n\n") =~ s/\h+$//mgr, " a  | b\n----|---\n x|y| \\|\n\n", 'a pipe in a cell');
+unlike(show("$fold,refill=1", "$long\n$multiline\n$long"), qr/^.{21,}$/m, 'in the width, with the text around');
 
 done_testing;

@@ -425,7 +425,8 @@ line) are kept, and so are the lines of display math between C<$$>
 lines, and the break before a list marker, a
 horizontal rule or a definition (C<: >).  The rows of a table are not
 joined, also with C<table=0>; other lines with pipes are text.  Nor are those of
-the simple, multiline and grid tables of pandoc, which are shown as written.  When folding
+the simple, multiline and grid tables of pandoc.  A grid table, and the others with
+C<table=0>, are shown as written.  When folding
 is enabled, the joined lines are folded too.
 
 With C<refill=breaks>, every line break in a paragraph is kept, as by the
@@ -2085,7 +2086,12 @@ sub find_blocks {
     # a line which can be a delimiter row, with colors or not
     my $table = /^(?=.*\|)(?=.*-)(?:[\h>|:-]|$SGR_SEQ)+\r?$/m && ($config->{table} || $escape);
     my $code  = $escape && /$indented/m;
-    my %as_is = text_tables($_);
+    # the simple and multiline tables are formatted, a grid table is not
+    my(%as_is, @aligned);
+    for my $t (text_tables($_)) {
+        push @aligned, $t if $config->{table} and $t->{type} eq 'aligned';
+        $as_is{$_} = 1 for $t->{first} .. $t->{last};
+    }
     my %tex = $config->{raw_tex} ? raw_tex($_) : ();
     delete @tex{keys %as_is};
     $config->{refill} or $table or $code or %as_is or %tex or return;
@@ -2149,6 +2155,7 @@ sub find_blocks {
             push @out, { %$b, first => $from, last => $to } if $from <= $to;
         }
     }
+    $text{$_} = 1 for map { $_->{first} .. $_->{last} } @aligned;
     if ($code) {
         my $fence;
         for my $n ($front_lines + 1 .. @lines) {
@@ -2165,15 +2172,27 @@ sub find_blocks {
     }
     $lines[$_-1] = $TEXT_MARK . $lines[$_-1] for keys %as_is;
     $lines[$_-1] = $TEX_MARK  . $lines[$_-1] for keys %tex;
+    # from the bottom, as the lines of a table become fewer
+    for my $t (reverse @aligned) {
+        my($first, $last) = @{$t}{qw(first last)};
+        my @rows = map { row_mark($count) . $_ }
+            aligned_rows($t->{rule} - $first, map { s/^\Q$TEXT_MARK\E//r } @lines[$first-1 .. $last-1])
+            or next;
+        $count++;
+        splice @lines, $first - 1, $last - $first + 1, @rows;
+        for my $b (grep { $_->{first} > $last } @out) {
+            $_ -= $last - $first + 1 - @rows for @{$b}{qw(first last)};
+        }
+    }
     $_ = join "\n", @lines;
     @out;
 }
 
 # The other tables of pandoc, which are text in GFM: simple, multiline and
-# grid.  They are aligned by the author, and pandoc takes the columns by
-# their place, so they are shown as they are written, for a column out of
-# line to be seen.  They are found by their lines, with an indent of three
-# spaces at most:
+# grid.  The first two are formatted (aligned_rows), but shown as they are
+# written with table=0; a grid table always is, for its cells may have any
+# block.  They are found by their lines, with an indent of three spaces at
+# most:
 #
 #   simple     a line of dashes in two groups or more, below a header of
 #              one line, to an empty line; without a header, to another
@@ -2183,8 +2202,9 @@ sub find_blocks {
 #              groups
 #   grid       lines starting with + or |, from one of +---+
 #
-# A simple table of one column is not told from a heading.  Returns a hash
-# of the line numbers.
+# A simple table of one column is not told from a heading.  Returns the
+# type (aligned or grid), the first and last lines, and the line of groups
+# (rule) of each.
 sub text_tables {
     my $text = shift;
     $text =~ /^ {0,3}(?:-{2,}\h+-{2,}|\+[-=:]+\+)/m or return ();
@@ -2192,23 +2212,26 @@ sub text_tables {
     my $dashes = qr/^ {0,3}-{3,}$/;
     my $groups = qr/^ {0,3}-{2,}(?:\h+-{2,})+$/;
     my $border = qr/^ {0,3}\+(?:[-=:]+\+)+$/;
-    my %line;
+    my(%line, @table);
     my $blank = sub { $_[0] < 0 or $_[0] > $#lines or $lines[$_[0]] eq '' };
     for (my $i = $front_lines; $i < @lines; $i++) {
         my $line = $lines[$i];
         my($first, $last);
+        my $type = 'aligned';
         if ($line =~ $border and $blank->($i - 1)) {
             ($first, $last) = ($i, $i);
             $last++ while $last < $#lines and $lines[$last+1] =~ /^ {0,3}[+|]/;
             $last > $first or next;
+            $type = 'grid';
         } elsif ($line =~ $groups) {
             my $top = $i;
             $top-- until $blank->($top - 1) or $line{$top};
-            # the line which closes it, before an empty one
+            # the line which closes it, before an empty one or the caption
             my $close = sub {
                 my $re = shift;
                 for my $n ($i + 1 .. $#lines) {
-                    return $n if $lines[$n] =~ $re and $blank->($n + 1);
+                    return $n if $lines[$n] =~ $re
+                        and ($blank->($n + 1) or $lines[$n+1] =~ /^(?:[Tt]able)?:/);
                     # not beyond another table or a heading
                     return if $lines[$n] =~ /^ {0,3}(?:#{1,6}\h|<!--|```|~~~)/;
                 }
@@ -2233,10 +2256,88 @@ sub text_tables {
         } else {
             next;
         }
+        push @table, { type => $type, first => $first + 1, last => $last + 1, rule => $i + 1 };
         $line{$_ + 1} = 1 for $first .. $last;
         $i = $last;
     }
-    %line;
+    @table;
+}
+
+# The rows of a simple or multiline table as those of a pipe table.  $rule is
+# the index of the line of groups.  A column goes from its dashes to those of
+# the next.  With an empty line in the table, a row is the lines between
+# empty lines, and those of a cell are joined as the lines of a paragraph; a
+# backslash at the end of one is a line break.  The alignment comes from the
+# header, or the first row without it, as pandoc tells it: a space at its
+# left, and room at its right within the dashes.  Nothing is returned when
+# a text goes over the border of a column: the table is then shown as it is
+# written.
+sub aligned_rows {
+    my($rule, @lines) = @_;
+    s/\h*\r?$// for @lines;
+    my(@start, @len);
+    while ($lines[$rule] =~ /-+/g) {
+        push @start, $-[0];
+        push @len, $+[0] - $-[0];
+    }
+    my $indent = $start[0];
+    $start[0] = 0;
+    # When a text goes over a border, there is no space at either side of it,
+    # or a wide character is half over it and the part is not as wide.
+    my @width = map { $start[$_] - $start[$_-1] } 1 .. $#start;
+    my $fold = Text::ANSI::Fold->new(
+        width => [ @width, -1 ],
+        boundary => 'none', linebreak => 0);
+    my $valid = 1;
+    my $cut = sub {
+        my @c = $fold->text($_[0])->chops;
+        $valid = 0 if grep { "$c[$_]\n$c[$_+1]" =~ /\S\n\S/ or ansi_width($c[$_]) < $width[$_] } 0 .. $#c - 1;
+        map { $_ // '' } @c[keys @start];
+    };
+    my @head = grep { !/^\h*-+$/ } @lines[0 .. $rule - 1];
+    my @body = @lines[$rule + 1 .. $#lines];
+    pop @body if @body and $body[-1] =~ /^\h*-+(?:\h+-+)*$/;
+    my @row = @head ? [ @head ] : ();
+    if (grep { $_ eq '' } @body) {
+        my $new = 1;
+        for (@body) {
+            if ($_ eq '') { $new = 1; next }
+            push @row, [] if $new;
+            $new = 0;
+            push @{$row[-1]}, $_;
+        }
+    } else {
+        push @row, map { [ $_ ] } @body;
+    }
+    my $break = (omit('escape') ? '' : '\\') . "\x{2028}";
+    my @align;
+    my @out = map {
+        my @part = map { [ $cut->($_) ] } @$_;
+        my @cell = map {
+            my $n = $_;
+            my @l = grep { /\S/ } map { $_->[$n] =~ s/\h+$//r } @part;
+            $align[$n] //= do {
+                my($x) = sort { ansi_width($a) <=> ansi_width($b) }
+                    $n ? @l : map { s/^ {0,$indent}//r } @l;
+                my $left  = defined $x && $x =~ /^\h/;
+                my $right = defined $x && ansi_width($x) < $len[$n];
+                $left ? $right ? ':-:' : '-:' : '-';
+            };
+            my $cell = '';
+            for (@l) {
+                s/^\h+//;
+                s/(?<!\\)\|/$PIPE_MARK/g;
+                $cell = $cell eq '' ? $_
+                    : $cell =~ s/(?<!\\)((?:\\\\)*)\\$/$1$break/r eq $cell ? ansi_unfold("$cell\n$_")
+                    : $cell =~ s/\\$/$break/r . $_;
+            }
+            $cell;
+        } keys @start;
+        '|' . join('|', map { " $_ " } @cell) . '|';
+    } @row;
+    $valid or return;
+    splice @out, scalar(@head ? 1 : 0), 0, '|' . join('|', @align) . '|';
+    @out;
 }
 
 # Raw TeX, as pandoc takes it: at the start of a paragraph, an environment
@@ -2501,7 +2602,7 @@ sub begin {
     mark_line_breaks() if $config->{table};
     colorize()     if $config->{colorize};
     format_table();
-    s/$ESCAPED_PIPE/|/g if omit('escape');
+    s/$ESCAPED_PIPE/|/g;
     s/\Q$BACKSLASH\E/\\/g;
     s/\Q$TEXT_MARK\E|\Q$TEX_MARK\E//g;
     keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
@@ -2672,8 +2773,9 @@ sub format_rows {
     }
     if ((my $mark = $config->{table_cell_mark}) ne '') {
         # the header row and the separator row (to ansicolumn a row of
-        # "-" cells) are the two header rows and get no mark
-        push @fit, '--table-cell-mark', $mark, '--table-head', 2;
+        # "-" cells) are the two header rows and get no mark; a table
+        # without a header starts with the separator row
+        push @fit, '--table-cell-mark', $mark, '--table-head', $block =~ /\A\|[-:| ]+\n/ ? 1 : 2;
     }
     # How cells are wrapped is given explicitly, so that it does not
     # change with the user's ~/.ansicolumnrc

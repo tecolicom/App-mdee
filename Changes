@@ -2,6 +2,25 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_02 2026-12-22T11:10:56Z
+
+    - Tables are found and formatted also in lists and block quotes, and
+      without the pipes at both ends.  Their lines were joined as those of
+      a paragraph by --refill
+
+    - The simple and multiline tables of pandoc are formatted as the pipe
+      tables are.  Grid tables, and the others with --no-table, are shown
+      as they are written.  --config pandoc_table=none takes them all as
+      text, and pandoc_table=simple:multiline takes only the types named
+      as tables
+
+    - Raw TeX, an environment or a command at the start of a paragraph, is
+      shown as it is written; --config raw_tex=0 takes it as text
+
+    - With --no-table the rows of a table are not joined by --refill
+
+    - Text::ANSI::Fold 2.46 is required
+
 2.00_01 2026-12-22T07:47:03Z
 
     - The backslashes of escapes (\*) and of hard line breaks are not

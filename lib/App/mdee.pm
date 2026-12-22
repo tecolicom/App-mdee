@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_01";
+our $VERSION = "2.00_02";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_01
+Version 2.00_02
 
 =head1 SYNOPSIS
 
@@ -428,6 +428,13 @@ the L<CommonMark> module (an interface to libcmark) when it is there,
 which is faster.  C<--config refill_parser=pandoc> uses pandoc 2.11.3
 or later instead.
 
+TeX written in the text, an environment (C<\begin{table}> to
+C<\end{table}>) or a command at the start of a paragraph, is shown as it
+is written, with its backslashes and not joined, as pandoc takes it for
+raw TeX.  C<--config raw_tex=0>, or C<md_config+=(raw_tex=0)> in
+F<config.sh>, takes its lines as Markdown, as GitHub does.  See
+L<App::Greple::md/Raw TeX>.
+
 Front matter at the top of the file, TOML between C<+++> lines or
 YAML between C<---> lines (or ended by C<...>), is left as it is
 and shown as a code block; C<--config front_matter=0> takes its lines
@@ -444,6 +451,32 @@ cell into lines after it; one in a code span, or escaped as
 C<< \<br> >>, does not.  The default theme C<nomark> hides the
 C<< <br> >>, and C<--no-theme> shows it.
 Default is enabled.
+
+A table is what GFM takes as one: a header row and a delimiter row
+(C<---|--->) of as many cells below it, with or without the pipes at both
+ends.  It can be in a list, also on the line of the list marker, or in a
+block quote, and is formatted there with the indent or the quote markers
+kept.  A line without a pipe below a table is not a row, as in pandoc,
+nor is one starting with a colon and a space, the caption.  Lines with pipes but no delimiter row
+are text, and C<--refill> joins them.  With C<--no-table>, the rows of a
+table are shown as they are written, and are not joined.
+
+C<simple_tables> and C<multiline_tables> of pandoc are formatted in the
+same way.  The columns are taken by the place of the dashes, and aligned
+by the place of the header over them, as pandoc does.  The lines of a
+cell of a multiline table are joined, and a backslash at the end of one
+breaks it.  A text which goes over the start of the next dashes is cut there,
+as by pandoc.  C<grid_tables> are shown as they are written, with their marks
+(C<**> and the like), and so are the others with C<--no-table>; a line
+wider than the pane goes on to the next line, as in a terminal.  These
+tables have an indent of three spaces at most, and a simple table of one
+column is not told from a heading.
+
+GFM has none of these tables.  C<--config pandoc_table=none>, or
+C<md_config+=(pandoc_table=none)> in F<config.sh>, takes their lines as
+Markdown, as GitHub does.  C<all> is the default, and the names of the
+types, C<simple>, C<multiline> and C<grid>, separated by colons, take only
+those: C<pandoc_table=simple:multiline>.  Pipe tables are not affected.
 
 When folding is enabled, a table wider than the table width is fit
 into that width.  The table width is the fold width; with nup, when

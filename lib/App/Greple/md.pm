@@ -2309,7 +2309,8 @@ sub text_tables {
 # the index of the line of groups.  A column goes from its dashes to those of
 # the next.  With an empty line in the table, a row is the lines between
 # empty lines, and those of a cell are joined as the lines of a paragraph; a
-# backslash at the end of one is a line break.  The alignment comes from the
+# backslash at the end of one is a line break.  At the end of a cell it leaves
+# an empty line, but in the header it is a character.  The alignment comes from the
 # header, or the first row without it, as pandoc tells it: a space at its
 # left, and room at its right within the dashes.  A text which goes over the
 # border of a column is cut there, as in pandoc, for the mistake to be seen.
@@ -2334,7 +2335,8 @@ sub aligned_rows {
     my @body = @lines[$rule + 1 .. $#lines];
     pop @body if @body and $body[-1] =~ /^\h*-+(?:\h+-+)*$/;
     my @row = @head ? [ @head ] : ();
-    if (grep { $_ eq '' } @body) {
+    my $multiline = grep { $_ eq '' } @body;
+    if ($multiline) {
         my $new = 1;
         for (@body) {
             if ($_ eq '') { $new = 1; next }
@@ -2348,6 +2350,7 @@ sub aligned_rows {
     my $break = (omit('escape') ? '' : '\\') . "\x{2028}";
     my @align;
     my @out = map {
+        my $last_break = $multiline && !(@head && $_ == $row[0]);
         my @part = map { [ $cut->($_) ] } @$_;
         my @cell = map {
             my $n = $_;
@@ -2367,6 +2370,8 @@ sub aligned_rows {
                     : $cell =~ s/(?<!\\)((?:\\\\)*)\\$/$1$break/r eq $cell ? ansi_unfold("$cell\n$_")
                     : $cell =~ s/\\$/$break/r . $_;
             }
+            # a no-break space, for the break not to be trimmed
+            $cell =~ s/(?<!\\)((?:\\\\)*)\\$/$1$break\x{a0}/ if $last_break;
             $cell;
         } keys @start;
         '|' . join('|', map { " $_ " } @cell) . '|';

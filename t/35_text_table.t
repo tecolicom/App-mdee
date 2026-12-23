@@ -166,6 +166,12 @@ is(rows("abcd b\n---  ----\n漢字 x\n\n"), "| abcd | b |\n|-|-|\n| 漢字 | x |
 is(rows("a    b\n---- ----\nabcde f\n\n"), "| a | b |\n|-|-|\n| abcde | f |", 'a text to the border');
 is(rows("----------\na    b\n---- -----\nx    あ\n     い\n\ny    c\\\n     d\n----------\n"),
    "| a | b |\n|-|-|\n| x | あい |\n| y | c\\\x{2028}d |", 'no space between wide characters, and a break');
+is(rows("----------\na\\   b\\\n---- -----\nx    c\\\n     d\\\n\ny    e\\\\\n----------\n"),
+   "| a\\ | b\\ |\n|-|-|\n| x | c\\\x{2028}d\\\x{2028}\x{a0} |\n| y | e\\\\ |",
+   'a break at the end of a cell of a multiline table, not of the header');
+is(rows("a    b\n---- -----\nx    c\\\n\n"), "| a | b |\n|-|-|\n| x | c\\ |", 'not in a simple table');
+is(show('rule=0,omit=escape', "----------\na    b\n---- -----\nx    c\\\n\ny    d\n----------\n") =~ tr/\x{a0}/ /r =~ s/\h+$//mgr,
+   " a| b\n--|--\n x| c\n  |\n y| d\n", 'an empty line below it');
 
 is(show('refill=1,rule=0', "a\nb\n\n$multiline\nc\nd\n\n| x | y |\n|---|---|\n\ne\nf\n") =~ s/\h+$//mgr, <<'END', 'formatted, and the text below joined');
 a b

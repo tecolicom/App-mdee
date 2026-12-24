@@ -24,6 +24,9 @@ Version 2.00\_02
                             qiita, zenn or none (default: commonmark
                             when folding is on)
      -r                     reverse the default of --refill
+         --[no-]expand      show what the code blocks of embedz and
+                            pandoc-plot make (default: on when folding
+                            is on)
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
          --[no-]nup         nup paged output (default: on)
@@ -405,6 +408,60 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     YAML between `---` lines (or ended by `...`), is left as it is
     and shown as a code block; `--config front_matter=0` takes its lines
     as Markdown.
+
+- **--expand**, **--no-expand**
+
+    Show what the code blocks which a filter of pandoc turns into text,
+    tables or images make, in place of the blocks.  These are expanded when
+    the command is on the machine, and shown as they are when not:
+
+    - `embedz`
+
+        The Markdown made by **pandoc-embedz**, 1.1.0 or later, and **pandoc**.
+        When one of them is not installed, or **pandoc-embedz** is too old, the blocks are shown as they are, with a message above the
+        first one and on the standard error.  The files of definitions are
+        those in `embedz.require` of the front matter:
+
+            ---
+            lang: ja
+            embedz:
+              require:
+                - ../definitions.md
+            ---
+
+    - `.matplotlib`, `.plotly_python`
+
+        The graphs of **pandoc-plot**.  The program in the block is run in a
+        container of **docker** without network, by the newest image of
+        `tecolicom/texlive-pandoc-ja` on the machine.  Another image is given
+        by `--config plot_image=NAME[:TAG]`, or in `config.sh`:
+
+            md_config+=(plot_image=NAME:TAG)
+
+        The image is not pulled.  When there is none, or **docker** is installed
+        but is not running, or does not answer in three seconds, the blocks are
+        shown as they are, with a message above each of them and on the
+        standard error.  See [App::Greple::md::Plot](https://metacpan.org/pod/App%3A%3AGreple%3A%3Amd%3A%3APlot).
+
+    When a command fails, the block is shown as it is, with the error
+    message above it, in a box with the class of the block on its top.
+
+    When the front matter has `lang`, the parts of the document in another
+    language (from `::: en` to `:::`, for `lang: ja`) are left out.
+
+    This is the default when the lines are folded (`nup`, `pager` and
+    `cat`); `default[expand]` in the configuration file changes it.
+
+    Commands for other blocks are given in `config.sh` by the class of the
+    block.  An empty one turns off that of the class:
+
+        expand_command[csv]='csv2md'
+        expand_command[matplotlib]=
+
+    The command is run in the directory of the document, with the contents
+    of the block as its standard input, and the text after the fence and the
+    name of the document as its arguments.  It writes Markdown.  See
+    [App::Greple::md::expand](https://metacpan.org/pod/App%3A%3AGreple%3A%3Amd%3A%3Aexpand).
 
 - **--\[no-\]table**
 
@@ -1516,6 +1573,7 @@ The `default` associative array supports the following keys:
 - `default[fold_width]` - Corresponds to `--fold-width` (e.g., `80`)
 - `default[refill]` - Corresponds to `--refill` (e.g., `none`, `qiita`; `1` is `commonmark`)
 - `default[lateral]` - Corresponds to `--lateral` (`1` to enable)
+- `default[expand]` - Corresponds to `--expand` (`1`, or empty for `--no-expand`)
 - `default[keep]` - Corresponds to `--keep` (e.g., `table=all`)
 - `default[pane_width]` - Corresponds to `--pane-width` (e.g., `100`)
 - `default[pane]` - Corresponds to `--pane` (e.g., `2` or `2,2`)

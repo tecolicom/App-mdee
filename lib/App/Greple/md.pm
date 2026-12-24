@@ -372,6 +372,9 @@ Available parameters:
     note.KIND       border style of ansicolumn for the notes of the
                     KIND, error or source, or none for no border
                     (default: note.error=shadow-box, note.source=box)
+    plot_image      image of docker in which --begin expand draws the
+                    graphs of pandoc-plot (default:
+                    tecolicom/texlive-pandoc-ja)
     mermaid_command command which draws Mermaid diagrams: mmdc of
                     mermaid-cli, mmdr of mermaid-rs-renderer, or
                     mermaidx of PyPI, by the start of its name; mmdc
@@ -669,6 +672,8 @@ and the box is kept in one pane, as an image is (C<intact=image>).
 A message from a command that the module runs, below the part it is
 about, in a shadow box as wide as the fold width (or the terminal),
 with the name of the command on its top, in the C<message> color.
+The error of a block that L<App::Greple::md::expand> cannot expand is
+shown in the same way, above the block, with its class on the top.
 Only a command
 that fails with something written to the standard error has one; a
 command that is not installed has none, but one given by
@@ -857,6 +862,7 @@ my $config = Getopt::EX::Config->new(
     image_width     => '90%',    # the most columns of an image: N% of the width, or N
     image_align     => 'center', # where an image is put: left or center
     image_room      => 0,        # columns free at the right of the fold width, for centering
+    plot_image      => '',       # image of docker which draws the graphs of expand (default: see App::Greple::md::Plot)
     mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdc, or mmdr when only that is found)
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
     mermaid_background => '',    # background of the diagrams, a color of CSS (default: #0d1117 in the dark mode, or white)
@@ -973,7 +979,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -987,6 +993,7 @@ sub finalize {
         /^(?:all|none|simple|multiline|grid|[01])$/
             or die "pandoc_table: all, none, simple, multiline or grid expected: $_\n";
     }
+    { no warnings 'once'; $App::Greple::md::Plot::IMAGE = $config->{plot_image}; }
     $config->{refill} = refill_mode($config->{refill});
     # --hm with no argument gives "": treat as "all"
     my $hm = $config->{heading_markup};
@@ -1133,6 +1140,9 @@ sub row_mark { "\e[258m$_[0]\e[m" }
 my $TEXT_MARK = "\e[260m";
 # The same for raw TeX (SGR 261)
 my $TEX_MARK = "\e[261m";
+# In the info string of the code block of an error, which expand puts
+# below a block (SGR 262)
+our $ERROR_MARK = "\e[262m";
 # A backslash which omit_escapes() is not to take (SGR 259)
 my $BACKSLASH = "\e[259m";
 my $PIPE         = '(?<!\\\\)(?<!\e\[257m)\|';
@@ -1559,12 +1569,21 @@ my %colorize = (
             }
             # the line of the closing fence, in the text before protect(),
             # for the lines joined by refill() below it
-            my $at = (@rows || @message) && @App::Greple::md::refill_lines
+            # An error of expand: the note alone, in place of its block
+            my $failed = $lang =~ s/^\h*\Q$ERROR_MARK\E//;
+            my $at = (@rows || @message || $failed) && @App::Greple::md::refill_lines
                 ? restore(substr($_, 0, $end)) =~ tr/\n// + 1 : 0;
             # the highlighted code of each block, in order, used or not
             my $highlighted = shift @highlight;
             my $result;
-            if (@rows and not $config->{diagram_source}) {
+            if ($failed) {
+                my($note, $lines) = image_lines(map { "$oi$_" }
+                    note_lines(error => $width && $width - length $oi,
+                               $lang =~ s/\h+error\h*$//r,
+                               map { s/^\Q$oi\E//r } split /\n/, $body));
+                push @added, [ $at, $lines - ($body =~ tr/\n//) - 2 ];
+                $result = $note;
+            } elsif (@rows and not $config->{diagram_source}) {
                 # with diagram_source=0, the block of a diagram drawn is
                 # replaced by the note of what only its source says, and
                 # nothing else changes; the code of a diagram that
@@ -2568,7 +2587,7 @@ my $STRING = qr{
     (?: [^\x00-\x07\x0e-\x1f\x7f-\x9f]*+ (?: \e\\ | \x9c | \a ) )?
 }x;
 my $CONTROLS = qr{
-    \e \[ (?! 2(?:5[6-9]|6[01])m ) [0-9:;]* m (*SKIP)(*FAIL)
+    \e \[ (?! 2(?:5[6-9]|6[012])m ) [0-9:;]* m (*SKIP)(*FAIL)
   |
     $osc_re
   |
@@ -2644,7 +2663,7 @@ sub begin {
     format_table();
     s/$ESCAPED_PIPE/|/g;
     s/\Q$BACKSLASH\E/\\/g;
-    s/\Q$TEXT_MARK\E|\Q$TEX_MARK\E//g;
+    s/\Q$TEXT_MARK\E|\Q$TEX_MARK\E|\Q$ERROR_MARK\E//g;
     keep_needs()   if $config->{keep}{"heading-with"} or $config->{keep}{"item-with"};
 }
 

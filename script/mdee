@@ -377,7 +377,7 @@ run_upgrade() {
     dir=$(cd -P -- "$(dirname -- "$self")" && pwd) && self=$dir/${self##*/}
     if [[ ! $_bundled ]]; then   # only Homebrew can be told
         [[ $self == */Cellar/* ]] && die "--upgrade is for the single file of --bundle; for this one: brew upgrade app-mdee"
-        die "--upgrade is for the single file of --bundle; upgrade $self in the way it was installed (cpanm App::mdee, for example)"
+        die "--upgrade is for the single file of --bundle; upgrade $self in the way it was installed (cpanm -n App::mdee, for example)"
     fi
     [[ $dryrun ]] && { quote_args docker pull "$repo:$want"; exit; }
     [[ -w $dir ]] || die "--upgrade: cannot write in $dir"

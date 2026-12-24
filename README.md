@@ -17,6 +17,7 @@ Version 2.00\_04
      -x  --[no-]trace       trace mode (set -x)
      -n  --dryrun           dry-run mode
          --bundle           print mdee in a single file, run by docker
+         --upgrade[=#]      replace that file by a newer version
      -D  --docker           run in a container of docker
          --docker-image=#   image for it (default: tecolicom/mdee:VERSION)
      -s  --style=#          output style (nup/pager/cat/filter/raw)
@@ -324,6 +325,17 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
         docker run --rm tecolicom/mdee:VERSION | sh
 
     A file made this way prints itself again.
+
+- **--upgrade**\[=_VERSION_\]
+
+    Replace the file of **--bundle**, which is the **mdee** running, by that
+    of the latest release, or of _VERSION_, and get the image for it.
+    This is the only option which fetches anything from the network.  The
+    old image is not removed; the command to remove it is shown.
+
+    A development version (`2.00_04`) is taken only when _VERSION_ is
+    given, and one newer than the latest release is left as it is.  An
+    **mdee** installed in another way is not changed.
 
 - **--docker-image**=_IMAGE_
 

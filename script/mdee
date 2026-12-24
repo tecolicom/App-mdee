@@ -36,6 +36,7 @@ Version 2.00_04
      -x  --[no-]trace       trace mode (set -x)
      -n  --dryrun           dry-run mode
          --bundle           print mdee in a single file, run by docker
+         --upgrade[=#]      replace that file by a newer version
      -D  --docker           run in a container of docker
          --docker-image=#   image for it (default: tecolicom/mdee:VERSION)
      -s  --style=#          output style (nup/pager/cat/filter/raw)
@@ -216,6 +217,7 @@ declare -A OPTS=(
     [          trace | x   !         # trace mode            ]=
     [         dryrun | n             # dry-run mode          ]=
     [         bundle |     !         # print a single file   ]=
+    [        upgrade |     ?!        # get a newer version   ]=
     [         docker | D             # run in a container    ]=
     [   docker-image |    :          # image of docker       ]=
     [          style | s  :          # output style          ]=
@@ -354,6 +356,57 @@ bundle() {
     exit 0
 }
 
+# --upgrade: replace the file of --bundle, this script, by that of the
+# image of VERSION, or of latest.  This is the only thing which pulls an
+# image.
+_upgrade=
+upgrade() { _upgrade=${2:-latest}; }
+version_number() {   # 2.00_04 -> 2000400, to compare
+    local frac=${1#*.}
+    frac=${frac//[^0-9]/}000000
+    echo $(( 10#${1%%.*} * 1000000 + 10#${frac:0:6} ))
+}
+run_upgrade() {
+    local want=$1 repo=tecolicom/mdee self=${BASH_SOURCE[0]} dir to had
+    [[ $want == latest || $want =~ ^[0-9]+\.[0-9][0-9_]*$ ]] || die "--upgrade: $want: not a version"
+    [[ $_bundled ]] ||
+        die "--upgrade is for the single file of --bundle; to upgrade this one: cpanm App::mdee"
+    [[ $dryrun ]] && { quote_args docker pull "$repo:$want"; exit; }
+    while [[ -L $self ]]; do   # the file itself, not a link to it
+        dir=$(cd -P -- "$(dirname -- "$self")" && pwd)
+        self=$(readlink -- "$self")
+        [[ $self == /* ]] || self=$dir/$self
+    done
+    dir=$(cd -P -- "$(dirname -- "$self")" && pwd) && self=$dir/${self##*/}
+    [[ -w $dir ]] || die "--upgrade: cannot write in $dir"
+    command -v docker >/dev/null || die "--upgrade: docker is not installed"
+    docker image inspect "$repo:latest" >/dev/null 2>&1 && had=1 || had=
+    docker pull "$repo:$want" >&2 || die "--upgrade: cannot get $repo:$want"
+    to=$want
+    if [[ $want == latest ]]; then
+        to=$(docker run --rm --network none "$repo:latest" mdee --version </dev/null) &&
+            [[ $to =~ ^[0-9]+\.[0-9][0-9_]*$ ]] || die "--upgrade: cannot tell the version of $repo:latest"
+        # mdee uses the image by its version
+        docker pull --quiet "$repo:$to" >/dev/null || die "--upgrade: cannot get $repo:$to"
+        [[ $had ]] || docker image rm "$repo:latest" >/dev/null
+        if (( $(version_number "$to") < $(version_number "$my_version") )); then
+            echo "$self: $my_version is newer than the latest release, $to"
+            exit
+        fi
+    fi
+    [[ $to == "$my_version" ]] && { echo "$self: $to already"; exit; }
+    _new=$(mktemp "$dir/.mdee.XXXXXX") || die "--upgrade: cannot write in $dir"
+    trap 'rm -f "$_new"' EXIT
+    docker run --rm --network none "$repo:$to" mdee --bundle </dev/null >"$_new" &&
+        grep -qxF "$_bundle_mark" "$_new" && bash -n "$_new" ||
+        die "--upgrade: cannot get mdee from $repo:$to"
+    chmod 755 "$_new" && mv -f "$_new" "$self" || die "--upgrade: cannot write $self"
+    echo "$self: $my_version -> $to"
+    docker image inspect "$repo:$my_version" >/dev/null 2>&1 &&
+        echo "the old image is left; to remove it: docker image rm $repo:$my_version"
+    exit 0
+}
+
 runlen() { runin=$2 runout=$2; }
 
 # -1 .. -9 (pane1 .. pane9): the number of columns, as -C, taken from
@@ -424,6 +477,8 @@ else
     . getoptlong.sh -
 fi
 getoptlong init OPTS && getoptlong parse "$@" && eval "$(getoptlong set)"
+
+[[ $_upgrade ]] && run_upgrade "$_upgrade"
 
 ##############################################################################
 # Apply config defaults and resolve options
@@ -1511,6 +1566,17 @@ directory given by C<sh -s DIRECTORY>:
     docker run --rm tecolicom/mdee:VERSION | sh
 
 A file made this way prints itself again.
+
+=item B<--upgrade>[=I<VERSION>]
+
+Replace the file of B<--bundle>, which is the B<mdee> running, by that
+of the latest release, or of I<VERSION>, and get the image for it.
+This is the only option which fetches anything from the network.  The
+old image is not removed; the command to remove it is shown.
+
+A development version (C<2.00_04>) is taken only when I<VERSION> is
+given, and one newer than the latest release is left as it is.  An
+B<mdee> installed in another way is not changed.
 
 =item B<--docker-image>=I<IMAGE>
 

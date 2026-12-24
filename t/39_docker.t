@@ -87,4 +87,77 @@ is($run->('repo/a', '-D x.md'), "mdee: --docker: Cannot connect to the Docker da
     is($file->('repo/a', '--bundle'), $text, '... prints itself again');
 }
 
+# --upgrade: the file of --bundle replaced by that of another image; the
+# stub has the images 9.01 (latest), 9.00_01 and 0.01
+{
+    my $sys = "$dir/sys";
+    for my $name (qw(readlink mktemp chmod mv rm grep)) {
+        my($path) = grep { -x } map { "$_/$name" } split /:/, $ENV{PATH} or next;
+        symlink $path, "$sys/$name" or die "$name: $!" unless -e "$sys/$name";
+    }
+    my $text = `$mdee --bundle`;
+    my $stub = sub {
+        my $latest = shift;
+        $put->('log', '');
+        $put->('bin/docker', <<"END");
+#!/bin/sh
+echo "\$*" >> "$dir/log"
+for a; do case \$a in tecolicom/mdee:*) v=\${a#*:} ;; esac; done
+[ "\$v" = latest ] && v=$latest
+case "\$*" in
+    pull*7.77*) echo "not found" >&2; exit 1 ;;
+    pull*|"image rm"*) echo noise ;;
+    "image inspect"*:latest) exit 1 ;;
+    "image inspect"*) ;;
+    *--version) echo \$v ;;
+    *--bundle) [ \$v = 6.66 ] && { echo broken; exit; }
+        printf '#!/bin/sh\n# getoptlong.sh embedded by mdee --bundle\necho new %s\n' \$v ;;
+esac
+END
+    };
+    my $log = sub { open my $fh, '<', "$dir/log" or die; local $/; <$fh> };
+    mkdir "$dir/inst" or die;
+    my $up = sub {
+        $put->('inst/mdee', $text); chmod 0755, "$dir/inst/mdee" or die;
+        scalar `$dir/inst/mdee @_ 2>/dev/null </dev/null`;
+    };
+    my $now = sub { scalar `$dir/inst/mdee --version 2>&1` };
+    local $ENV{PATH} = "$dir/bin:$sys";
+
+    $stub->('9.01');
+    my $out = $up->('--upgrade');
+    is($out, "$dir/inst/mdee: $version -> 9.01\nthe old image is left; to remove it: docker image rm tecolicom/mdee:$version\n", '--upgrade: what is done');
+    is($now->(), "new 9.01\n", '... replaced');
+    ok(-x "$dir/inst/mdee", '... executable');
+    like($log->(), qr{^pull tecolicom/mdee:latest\n(?s:.*)^pull --quiet tecolicom/mdee:9\.01$}m, '... the image by its version too');
+    like($log->(), qr{^image rm tecolicom/mdee:latest$}m, '... the tag latest is not left');
+    $up->('--upgrade=9.00_01');
+    is($now->(), "new 9.00_01\n", '--upgrade=VERSION');
+    $up->('--upgrade=0.01');
+    is($now->(), "new 0.01\n", '... an older one too');
+
+    $stub->('0.01');
+    like($up->('--upgrade'), qr/\Q$version\E is newer than the latest release, 0\.01$/, 'newer than the latest');
+    is($now->(), "$version\n", '... left as it is');
+    $stub->($version);
+    like($up->('--upgrade'), qr/: \Q$version\E already$/, 'the latest already');
+    $stub->('9.01');
+    for my $v ('7.77', '6.66', 'x', '9.01/../y') {
+        is($up->("--upgrade=$v"), '', "$v: nothing is told as done");
+        isnt($?, 0, '... an error');
+        is($now->(), "$version\n", '... left as it is');
+    }
+    is(join(' ', grep { !/\/mdee$/ } glob "$dir/inst/{.mdee.*,*}"), '', 'no file is left');
+    SKIP: {
+        $put->('inst/mdee', $text); chmod 0755, "$dir/inst/mdee" or die;
+        symlink '../inst/mdee', "$dir/other/mdee" or skip 'no symlink', 2;
+        `$dir/other/mdee --upgrade 2>/dev/null </dev/null`;
+        ok(-l "$dir/other/mdee", 'by a link: the link stays');
+        is($now->(), "new 9.01\n", '... and the file is replaced');
+    }
+}
+$put->('log', '');
+like(`$mdee --upgrade 2>&1 </dev/null`, qr/^mdee: --upgrade is for the single file .*cpanm App::mdee$/, 'not for an mdee installed in another way');
+is(-s "$dir/log", 0, '... docker is not run');
+
 done_testing;

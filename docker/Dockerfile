@@ -11,7 +11,7 @@
 # distributed for arm64
 FROM tecolicom/texlive-pandoc-ja:v1.37 AS pandoc
 
-FROM debian:stable-slim AS build
+FROM debian:trixie-slim AS build
 RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
     build-essential autoconf automake groff libncurses-dev curl ca-certificates \
     perl cpanminus libcmark-dev
@@ -30,7 +30,7 @@ RUN cpanm -q --notest --with-recommends -L /opt/mdee --installdeps /tmp/deps
 COPY . /tmp/mdee
 RUN cpanm -q --notest -L /opt/mdee /tmp/mdee
 
-FROM debian:stable-slim
+FROM debian:trixie-slim
 RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
         perl git ca-certificates python3-venv \
         ncurses-bin libncursesw6 liblua5.4-0 libgmp10 zlib1g libcmark0.30.2 \
@@ -39,7 +39,7 @@ RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-inst
 RUN python3 -m venv /opt/py \
     && /opt/py/bin/pip install -q --no-cache-dir \
         setuptools 'pandoc-embedz[all]==1.1.0' \
-        matplotlib japanize-matplotlib plotly kaleido pandocfilters
+        matplotlib japanize-matplotlib plotly kaleido
 COPY --from=pandoc /usr/local/bin/pandoc /usr/local/bin/pandoc-plot /usr/local/bin/
 COPY --from=build /opt/mdee /opt/mdee
 ENV PATH=/opt/mdee/bin:/opt/py/bin:/usr/local/bin:/usr/bin:/bin \

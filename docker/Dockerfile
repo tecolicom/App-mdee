@@ -30,6 +30,10 @@ RUN cpanm -q --notest --with-recommends -L /opt/mdee --installdeps /tmp/deps
 COPY . /tmp/mdee
 RUN cpanm -q --notest -L /opt/mdee /tmp/mdee
 
+# The locales which LANG of the host may name, as dozo passes it
+RUN apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends locales \
+    && for l in en_US ja_JP; do localedef --no-archive -i $l -f UTF-8 $l.UTF-8 || exit 1; done
+
 FROM debian:trixie-slim
 RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
         perl git ca-certificates python3-venv \
@@ -42,6 +46,7 @@ RUN python3 -m venv /opt/py \
         matplotlib japanize-matplotlib plotly kaleido
 COPY --from=pandoc /usr/local/bin/pandoc /usr/local/bin/pandoc-plot /usr/local/bin/
 COPY --from=build /opt/mdee /opt/mdee
+COPY --from=build /usr/lib/locale /usr/lib/locale
 ENV PATH=/opt/mdee/bin:/opt/py/bin:/usr/local/bin:/usr/bin:/bin \
     PERL5LIB=/opt/mdee/lib/perl5 LANG=C.UTF-8 LESSCHARSET=utf-8
 RUN mdee --version && less --version | head -1 && pandoc-embedz --version && pandoc-plot --version

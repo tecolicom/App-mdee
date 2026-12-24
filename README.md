@@ -1053,7 +1053,7 @@ bold text, etc.).
     the number of columns is calculated from the output width
     (`--width`, default terminal width) and `--pane-width`.  If only 1 column fits, nup formatting
     is preserved but pagination is handled by the pager instead, without
-    the border.
+    the border, unless the number of rows is given, as `-C1,2`.
     Use `--nup` to force nup's native pagination even in single column.
 
 - **-1** .. **-9**

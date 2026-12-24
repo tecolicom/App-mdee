@@ -626,6 +626,9 @@ fi
 [[ $pane =~ ^([0-9]+)(,([0-9]+))?$ ]] ||
     die "$pane: invalid number of panes (expected C or C,R)"
 pane=${BASH_REMATCH[1]} _rows=${BASH_REMATCH[3]}
+# -R and -G are given to nup in the form they were written: -R 2, --row=2
+_has_rows=$_rows
+[[ " ${pass_nup[*]} " =~ \ (-[RG]|--(row|grid))[=\ ] ]] && _has_rows=1
 
 # --lateral (-L) puts all the pages in one row, as wide as the screen
 # shows: explicit option > config default.  nup refuses it with rows
@@ -637,8 +640,7 @@ if [[ $output ]]; then
     lateral=
 elif [[ $lateral == _ ]]; then
     lateral=${default[lateral]:-}
-    if [[ $lateral ]] && { (( width > 0 )) || [[ $_rows || $_paper || $output ]] ||
-           [[ " ${pass_nup[*]} " =~ \ --(row|grid)= ]]; }; then
+    if [[ $lateral ]] && { (( width > 0 )) || [[ $_has_rows || $_paper || $output ]]; }; then
         lateral=
     fi
 elif [[ $lateral ]] && (( width > 0 )); then
@@ -766,10 +768,10 @@ fi
 # A single pane goes to the pager without pages, unless nup has to
 # write the output to PDF or to a file (see the stages below).  It has
 # nothing for the border to part, and the border is not drawn, unless
-# --bs is given.
+# --bs is given.  The number of rows is for the pages, which nup makes.
 _single= _no_border=
 if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} ]] \
-    && [[ ! $_paper && ! $output ]]; then
+    && [[ ! $_paper && ! $output && ! $_has_rows ]]; then
     _single=1
     [[ $_bs_given ]] || _no_border=1
     [[ $_tty_total ]] && _total=$_tty_total
@@ -2359,7 +2361,7 @@ as C<-C2 -R2>.  When not specified (or 0),
 the number of columns is calculated from the output width
 (C<--width>, default terminal width) and C<--pane-width>.  If only 1 column fits, nup formatting
 is preserved but pagination is handled by the pager instead, without
-the border.
+the border, unless the number of rows is given, as C<-C1,2>.
 Use C<--nup> to force nup's native pagination even in single column.
 
 =item B<-1> .. B<-9>

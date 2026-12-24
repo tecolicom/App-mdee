@@ -293,6 +293,11 @@ subtest q(pane option with rows) => sub {
     like($cr, qr/fold_width=92\b/, q(-C2,2 folds for two columns));
 
     like($run->('-C3'), qr/debug: nup .*--pane=3(?: |$)/m, q(-C3 is the columns alone));
+    for my $opt ('-C1,2', '-C1 -R2', '-C1 --row=2', '-G1x2 -w80') {
+        my $out = $run->($opt);
+        like($out, qr/debug: stages: run_greple run_nup$/m, "$opt: nup");
+        unlike($out, qr/--no-paginate|--no-pager|--bs none/, "$opt: pages by nup, not in a single column");
+    }
     like($run->('-C2,2 -w 180'), qr/debug: nup .*--pane=2,2 -w 180 /,
          q(the rows are kept with -w));
     like($run->('-C2,3 -R1'), qr/debug: nup .*-R 1 .*--pane=2,3/,
@@ -435,6 +440,7 @@ subtest q(lateral option) => sub {
     unlike($run->("--no-lateral $test_md"), qr/--lateral/, q(--no-lateral overrides default[lateral]));
     unlike($run->("-w 180 $test_md"), qr/--lateral/, q(default[lateral] is left out with -w));
     unlike($run->("-C2,2 $test_md"), qr/--lateral/, q(default[lateral] is left out with rows));
+    unlike($run->("-R2 $test_md"), qr/--lateral/, q(default[lateral] is left out with -R));
     like($run->("-V $test_md $test_md"), qr/debug: nup .*--lateral/, q(default[lateral] is used with --parallel));
     unlike(`COLUMNS=100 XDG_CONFIG_HOME=$tmpdir $mdee -ddn --mode=light $test_md 2>&1`, qr/--lateral/,
            q(default[lateral] is left out with one pane));

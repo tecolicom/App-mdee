@@ -2,6 +2,23 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_04 2026-12-24T05:27:11Z
+
+    - --docker (-D) runs mdee in a container of docker, which has pandoc,
+      pandoc-embedz and pandoc-plot in it, without network and with the
+      files read-only.  The image is tecolicom/mdee with the version as
+      its tag (--docker-image gives another)
+
+    - --bundle prints mdee as a single file, which runs in the container
+      where only bash 4.4 and docker are available.  The image installs
+      it: docker run --rm tecolicom/mdee:VERSION | sh
+
+    - --config plot_local=1 draws graphs without docker, for an image
+      which has mdee itself in it
+
+    - The double underline of h4 is shown in herdr, unless it is opened
+      in Terminal.app, which does not show it
+
 2.00_03 2026-12-24T03:44:07Z
 
     - The code blocks of embedz are replaced by the Markdown which

@@ -5,7 +5,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 # VERSION
 
-Version 2.00\_03
+Version 2.00\_04
 
 # SYNOPSIS
 

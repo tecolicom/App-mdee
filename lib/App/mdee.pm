@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_03";
+our $VERSION = "2.00_04";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_03
+Version 2.00_04
 
 =head1 SYNOPSIS
 
@@ -26,6 +26,9 @@ Version 2.00_03
      -d  --debug            debug level (repeatable)
      -x  --[no-]trace       trace mode (set -x)
      -n  --dryrun           dry-run mode
+         --bundle           print mdee in a single file, run by docker
+     -D  --docker           run in a container of docker
+         --docker-image=#   image for it (default: tecolicom/mdee:VERSION)
      -s  --style=#          output style (nup/pager/cat/filter/raw)
      -f  --filter           shortcut for --style=filter
      -p  --plain            shortcut for --style=pager
@@ -310,6 +313,42 @@ are quoted so that the output can be pasted into a shell.  The
 environment that B<mdee> sets (C<LESS>, C<LESSANSIENDCHARS>) is not
 shown.  With C<-d>, the stage names are printed to stderr as well.
 
+=item B<-D>, B<--docker>
+
+Run B<mdee> in a container of B<docker>, which has all it uses in it:
+B<pandoc>, B<pandoc-embedz> and B<pandoc-plot> with the libraries for
+the graphs.  B<docker> and B<mdee> are then enough to look at a document
+with C<embedz> blocks and graphs (see B<--expand>).  Mermaid diagrams
+are not drawn there.
+
+The container has no network, and sees only the git repository of each
+file (or its directory, when it is not in one) and the settings in
+F<~/.config/mdee>, none of which it can write.  B<--output> cannot be
+used for this reason.
+
+The image is not pulled: when it is not on the machine, the command to
+get it is shown.
+
+=item B<--bundle>
+
+Print B<mdee> as a single file, which includes what it needs to run
+itself by B<--docker>, and exit.  It runs where only Bash 4.4 or later
+and B<docker> are available (and B<git>, to see the whole repository of
+a file), always in a container, without B<--docker>.
+
+The image installs it.  With no command it prints a script, which puts
+the file in F<~/.local/bin> or F<~/bin>, the one in C<PATH>, or in the
+directory given by C<sh -s DIRECTORY>:
+
+    docker run --rm tecolicom/mdee:VERSION | sh
+
+A file made this way prints itself again.
+
+=item B<--docker-image>=I<IMAGE>
+
+The image for B<--docker>.  The default is C<tecolicom/mdee> with the
+version of B<mdee> as its tag.
+
 =back
 
 =head2 Processing Options
@@ -478,7 +517,8 @@ by C<--config plot_image=NAME[:TAG]>, or in F<config.sh>:
 The image is not pulled.  When there is none, or B<docker> is installed
 but is not running, or does not answer in three seconds, the blocks are
 shown as they are, with a message above each of them and on the
-standard error.  See L<App::Greple::md::Plot>.
+standard error.  See L<App::Greple::md::Plot>, also for C<plot_local>,
+which draws them without B<docker> where B<mdee> itself is in a container.
 
 =back
 
@@ -1556,12 +1596,13 @@ C<markwrap>) are independent of this theme.
 Give h4 headers a double underline, which is C<ESC[4:2m>, in the
 terminals known to take it, decided by environment variables: iTerm2,
 Ghostty, cmux, VS Code, WezTerm, kitty, Alacritty, Konsole, Windows
-Terminal and terminals based on VTE 0.52 or later.  Elsewhere, inside
-B<tmux> and B<screen>, and where the variables do not reach, as through
-B<ssh>, this theme does nothing and h4 has a single underline, the same
-as h5.  Many terminals do not take the sequence: it becomes a background color in Terminal.app and
-rxvt-unicode, and the Linux console and mosh drop the whole sequence
-with its color.
+Terminal, terminals based on VTE 0.52 or later, and herdr, unless
+it is shown in Terminal.app.  Elsewhere, inside B<tmux> and B<screen>,
+and where the variables do not reach, as through B<ssh>, this theme does
+nothing and h4 has a single underline, the same as h5.  Many terminals
+do not take the sequence: it becomes a background color in rxvt-unicode
+and Terminal.app 2.14, 2.15 of which shows no underline, and the Linux
+console and mosh drop the whole sequence with its color.
 
 =item C<warm>
 

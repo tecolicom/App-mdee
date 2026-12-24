@@ -16,6 +16,9 @@ Version 2.00\_03
      -d  --debug            debug level (repeatable)
      -x  --[no-]trace       trace mode (set -x)
      -n  --dryrun           dry-run mode
+         --bundle           print mdee in a single file, run by docker
+     -D  --docker           run in a container of docker
+         --docker-image=#   image for it (default: tecolicom/mdee:VERSION)
      -s  --style=#          output style (nup/pager/cat/filter/raw)
      -f  --filter           shortcut for --style=filter
      -p  --plain            shortcut for --style=pager
@@ -290,6 +293,42 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     are quoted so that the output can be pasted into a shell.  The
     environment that **mdee** sets (`LESS`, `LESSANSIENDCHARS`) is not
     shown.  With `-d`, the stage names are printed to stderr as well.
+
+- **-D**, **--docker**
+
+    Run **mdee** in a container of **docker**, which has all it uses in it:
+    **pandoc**, **pandoc-embedz** and **pandoc-plot** with the libraries for
+    the graphs.  **docker** and **mdee** are then enough to look at a document
+    with `embedz` blocks and graphs (see **--expand**).  Mermaid diagrams
+    are not drawn there.
+
+    The container has no network, and sees only the git repository of each
+    file (or its directory, when it is not in one) and the settings in
+    `~/.config/mdee`, none of which it can write.  **--output** cannot be
+    used for this reason.
+
+    The image is not pulled: when it is not on the machine, the command to
+    get it is shown.
+
+- **--bundle**
+
+    Print **mdee** as a single file, which includes what it needs to run
+    itself by **--docker**, and exit.  It runs where only Bash 4.4 or later
+    and **docker** are available (and **git**, to see the whole repository of
+    a file), always in a container, without **--docker**.
+
+    The image installs it.  With no command it prints a script, which puts
+    the file in `~/.local/bin` or `~/bin`, the one in `PATH`, or in the
+    directory given by `sh -s DIRECTORY`:
+
+        docker run --rm tecolicom/mdee:VERSION | sh
+
+    A file made this way prints itself again.
+
+- **--docker-image**=_IMAGE_
+
+    The image for **--docker**.  The default is `tecolicom/mdee` with the
+    version of **mdee** as its tag.
 
 ## Processing Options
 

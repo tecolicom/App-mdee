@@ -1,0 +1,90 @@
+use v5.14;
+use warnings;
+
+# --docker (-D): the options docker is run with, and what stops it
+
+use Test::More;
+use File::Spec;
+use File::Temp qw(tempdir);
+use Cwd qw(abs_path);
+
+BEGIN {
+    my($major, $minor) = `bash --version 2>&1` =~ /version (\d+)\.(\d+)/
+        or plan skip_all => 'bash is not available on this system';
+    $major > 4 || $major == 4 && $minor >= 3 or plan skip_all => 'bash 4.3+ required';
+    `command -v getoptlong.sh 2>/dev/null` or plan skip_all => 'getoptlong.sh is not available in PATH';
+}
+
+my $mdee = File::Spec->rel2abs('script/mdee');
+my $dir = abs_path(tempdir(CLEANUP => 1));
+my $put = sub { my($f, $text) = @_; open my $fh, '>', "$dir/$f" or die "$f: $!"; print $fh $text; close $fh };
+mkdir "$dir/$_" or die for qw(bin home conf conf/mdee repo repo/a other);
+$put->($_, "x\n") for qw(repo/a/x.md repo/a/-y.md other/z.md);
+$put->('bin/docker', qq{#!/bin/sh\n[ "\$1" = image ] && { cat "$dir/image"; exit \$(cat "$dir/status"); }\necho RUN "\$@"\n});
+chmod 0755, "$dir/bin/docker" or die;
+my $image = sub { $put->('image', $_[0]); $put->('status', $_[1]) };
+$image->("ok\n", 0);
+delete @ENV{qw(MDEE_ON_DOCKER TMUX KITTY_WINDOW_ID)};
+@ENV{qw(PATH HOME XDG_CONFIG_HOME TERM HERDR_ENV SECRET GETOPTEX_NO_USER_SETTINGS)}
+    = ("$dir/bin:$ENV{PATH}", "$dir/home", "$dir/conf", 'xterm', 1, 'KEY', 'mdee');
+my $run = sub { my($cd, $args) = @_; scalar `cd $dir/$cd && $mdee $args 2>&1 </dev/null` };
+my($version) = `$mdee --version` =~ /(\S+)/;
+
+my $out = $run->('repo/a', '-D -s cat x.md');
+like($out, qr/^RUN run --rm --pull never /, 'docker run, without pulling');
+like($out, qr/ \Q$_\E /, $_) for '--network none', '--read-only', '--cap-drop ALL', '--security-opt no-new-privileges';
+like($out, qr{ --volume \Q$dir/repo/a:$dir/repo/a:ro\E }, 'the directory, read-only, by its path');
+like($out, qr{ --volume \Q$dir/conf/mdee\E:/run/mdee/\.config/mdee:ro }, 'the settings');
+like($out, qr{ --workdir \Q$dir/repo/a\E tecolicom/mdee:\Q$version\E mdee --config plot_local=1 -D -s cat x\.md$}, 'the image and the command');
+like($out, qr/ --env HERDR_ENV /, 'the variables of the terminal');
+unlike($out, qr/SECRET|KEY|TMUX/, '... and no others');
+unlike($out, qr/ --tty /, 'no terminal');
+
+SKIP: {
+    system("cd $dir/repo && git init -q . 2>/dev/null") == 0 or skip 'no git', 5;
+    $put->("repo/$_.dozorc", "--privileged\n-V /etc:/host\nls\n") for '', 'a/';
+    $out = $run->('repo/a', '-D x.md');
+    like($out, qr{ --volume \Q$dir/repo:$dir/repo:ro\E }, 'the git repository');
+    unlike($out, qr/privileged |host/, '.dozorc of the document is not read');
+    $out = $run->('other', '-D z.md ../repo/a/x.md ../repo/a/x.md');
+    is(scalar(() = $out =~ /\Q$dir\E\/(?:repo|other):\S+:ro/g), 2, 'the files of two directories, each once');
+    symlink "$dir/repo", "$dir/link" or skip 'no symlink', 2;
+    $out = $run->('other', "-D $dir/link/a/x.md");
+    like($out, qr{ --volume \Q$dir/repo:$dir/link:ro\E }, 'by the path given, through a link');
+    $out = $run->('link/a', '-D x.md');
+    like($out, qr{:\S+:ro .* --workdir \S+/a tecolicom/mdee}, 'in a directory through a link');
+}
+like($run->('repo/a', '-D -- -y.md'), qr/ -D -- -y\.md$/, 'a file name with a dash');
+like($run->('repo/a', '-D --docker-image=me/x:1 x.md'), qr{ me/x:1 mdee }, '--docker-image');
+like($run->('repo/a', '-nD x.md'), qr/^docker run --rm /, 'dry-run');
+like($run->('repo/a', '-D none.md'), qr/^mdee: none\.md: no such file$/, 'no file');
+like($run->('repo/a', '-D -o x.pdf x.md'), qr/^mdee: --docker: --output/, 'not with --output');
+$image->("Error: No such image: x\n", 1);
+is($run->('repo/a', '-D x.md'), "mdee: no image; to get it: docker pull tecolicom/mdee:$version\n", 'no image: how to get it');
+$image->("Cannot connect to the Docker daemon\n", 1);
+is($run->('repo/a', '-D x.md'), "mdee: --docker: Cannot connect to the Docker daemon\n", 'docker is not running');
+{
+    local $ENV{MDEE_ON_DOCKER} = 1;
+    unlike($run->('repo/a', '-D -s cat --no-refill x.md'), qr/RUN|docker/, 'in the container: mdee itself');
+}
+
+# --bundle: a single file, with nothing but bash and docker
+{
+    $image->("ok\n", 0);
+    my $sys = "$dir/sys"; mkdir $sys or die;
+    for my $name (qw(bash sh cat sed head id dirname git)) {
+        my($path) = grep { -x } map { "$_/$name" } split /:/, $ENV{PATH} or next;
+        symlink $path, "$sys/$name" or die "$name: $!";
+    }
+    my $text = `$mdee --bundle`;
+    is($?, 0, '--bundle');
+    is(scalar(() = $text =~ /^#\f$/mg), 2, '... each part on a page of its own');
+    $put->('mdee', $text); chmod 0755, "$dir/mdee" or die;
+    local $ENV{PATH} = "$dir/bin:$sys";
+    my $file = sub { my($cd, $args) = @_; scalar `cd $dir/$cd && $dir/mdee $args 2>&1 </dev/null` };
+    is($file->('repo/a', '--version'), "$version\n", '... the version, without getoptlong.sh');
+    like($file->('repo/a', '-s cat x.md'), qr{^RUN run .* tecolicom/mdee:\Q$version\E mdee --config plot_local=1 -s cat x\.md$}, '... run by docker without -D');
+    is($file->('repo/a', '--bundle'), $text, '... prints itself again');
+}
+
+done_testing;

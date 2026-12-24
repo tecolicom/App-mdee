@@ -35,6 +35,9 @@ Version 2.00_03
      -d  --debug            debug level (repeatable)
      -x  --[no-]trace       trace mode (set -x)
      -n  --dryrun           dry-run mode
+         --bundle           print mdee in a single file, run by docker
+     -D  --docker           run in a container of docker
+         --docker-image=#   image for it (default: tecolicom/mdee:VERSION)
      -s  --style=#          output style (nup/pager/cat/filter/raw)
      -f  --filter           shortcut for --style=filter
      -p  --plain            shortcut for --style=pager
@@ -113,6 +116,19 @@ check_refill() {
 if ((BASH_VERSINFO[0] < 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] < 3))); then
     die "bash 4.3+ required (found $BASH_VERSION)"
 fi
+
+# Quote arguments for display: as they are when safe, in '...' otherwise
+quote_args() {
+    local _a _out=()
+    for _a in "$@"; do
+        if [[ $_a =~ ^[-A-Za-z0-9_./:=,+%@]+$ ]]; then
+            _out+=("$_a")
+        else
+            _out+=("'${_a//\'/\'\\\'\'}'")
+        fi
+    done
+    echo "${_out[*]}"
+}
 
 ##############################################################################
 # Theme file discovery
@@ -199,6 +215,9 @@ declare -A OPTS=(
     [          debug | d  +          # debug level           ]=0
     [          trace | x   !         # trace mode            ]=
     [         dryrun | n             # dry-run mode          ]=
+    [         bundle |     !         # print a single file   ]=
+    [         docker | D             # run in a container    ]=
+    [   docker-image |    :          # image of docker       ]=
     [          style | s  :          # output style          ]=
     [         filter | f   !         # filter mode           ]=
     [          plain | p   !         # plain mode            ]=
@@ -314,6 +333,27 @@ pager() {
     [[ ${pager:-} ]] && pass_nup+=("--pager=$pager") || pass_nup+=("--no-pager")
 }
 
+# This script with getoptlong.sh inserted after its first line, as dozo
+# --bundle, each part on a page of its own (#^L).  A script that is
+# bundled already is printed as it is.
+_bundle_mark='# getoptlong.sh embedded by mdee --bundle'
+bundle() {
+    local self=${BASH_SOURCE[0]} gol
+    if [[ ! $_bundled ]]; then
+        gol=$(type -P getoptlong.sh) || die "getoptlong.sh not found in PATH"
+        head -n 1 "$self"
+        echo $'#\f'
+        echo "$_bundle_mark"
+        sed -e 1d "$gol"
+        echo "# end of getoptlong.sh"
+        echo $'#\f'
+        sed -e 1d "$self"
+    else
+        cat "$self"
+    fi
+    exit 0
+}
+
 runlen() { runin=$2 runout=$2; }
 
 # -1 .. -9 (pane1 .. pane9): the number of columns, as -C, taken from
@@ -369,13 +409,21 @@ no_user_settings() {
     local env=${GETOPTEX_NO_USER_SETTINGS:-}
     [[ $env == 1 || $env == '*' || " ${env//[[:space:],]/ } " == *" $1 "* ]]
 }
+_args=("$@")     # as given, for --docker
 if ! no_user_settings mdee && command -v getoptex >/dev/null 2>&1; then
     _rc_args=$(getoptex expand mdee -- "$@") || exit
     eval "set -- $_rc_args"
     unset _rc_args
 fi
 
-. getoptlong.sh OPTS "$@"
+# getoptlong.sh is loaded unless mdee --bundle has embedded it
+if declare -F getoptlong >/dev/null; then
+    _bundled=1
+else
+    _bundled=
+    . getoptlong.sh -
+fi
+getoptlong init OPTS && getoptlong parse "$@" && eval "$(getoptlong set)"
 
 ##############################################################################
 # Apply config defaults and resolve options
@@ -384,6 +432,64 @@ fi
 if (( $# == 0 )) && [[ -t 0 ]] && [[ ${theme[0]:-} != '?' ]]; then
     help
 fi
+
+# --docker (-D): run mdee in the container of its image, which has
+# pandoc, pandoc-embedz and pandoc-plot in it.  The files are seen by
+# the paths they have here, read-only: the git repository of each, or its
+# directory when it is not in one.  The programs in a document are run
+# there (plot_local), so docker is run with these options and no others:
+# not by dozo, which takes options, --privileged even, from the .dozorc
+# in the directory of the document.
+file_root() {   # the directory, and its git top, by the path given
+    local dir real top
+    dir=$(cd -- "$1" 2>/dev/null && pwd) && real=$(cd -- "$dir" && pwd -P) || return 1
+    top=$(git -C "$real" rev-parse --show-toplevel 2>/dev/null) || top=$real
+    [[ $real/ == "$top"/* ]] || top=$real
+    dir=${dir%"${real#"$top"}"}
+    [[ $(cd -- "${dir:-/}" && pwd -P) == "$top" ]] || return 1
+    echo "$top:$dir"
+}
+run_docker() {
+    local image=${docker_image:-tecolicom/mdee:$my_version} home=/run/mdee file root v found
+    local -a opt=() cmd=() tmp=(--tmpfs /tmp)
+    local -A seen=()
+    [[ $output ]] && die "--docker: --output cannot be used: the files are read-only"
+    for file in "${@:-./-}"; do
+        [[ $file == ./- || -f $file ]] || die "$file: no such file"
+        [[ $file == */* ]] || file=./$file
+        root=$(file_root "${file%/*}/") || die "$file: cannot find its directory"
+        [[ $root == /:* ]] && die "--docker: not for a file in the root directory"
+        [[ ${seen[$root]:-} ]] || opt+=(--volume "$root:ro")
+        [[ $root == *:/tmp ]] && tmp=()
+        seen[$root]=1
+    done
+    # the settings of the user, where HOME is in the container
+    [[ -d ${config_file%/*} ]] && opt+=(--volume "$(cd -- "${config_file%/*}" && pwd -P):$home/.config/mdee:ro")
+    # what tells the terminal
+    for v in TERM COLORTERM TERM_PROGRAM TERM_PROGRAM_VERSION TERM_LUMINANCE TERM_BGCOLOR \
+             HERDR_ENV TMUX STY INSIDE_EMACS KITTY_WINDOW_ID ALACRITTY_WINDOW_ID \
+             KONSOLE_VERSION WT_SESSION VTE_VERSION TERM_CELLSIZE GETOPTEX_NO_USER_SETTINGS; do
+        [[ -v $v ]] && opt+=(--env "$v")
+    done
+    if [[ -t 0 && -t 1 ]]; then opt+=(--interactive --tty)
+    elif [[ ! -t 0 ]]; then     opt+=(--interactive)
+    fi
+    cmd=(docker run --rm --pull never --network none --read-only --tmpfs $home "${tmp[@]}"
+         --cap-drop ALL --security-opt no-new-privileges --init
+         --user "$(id -u):$(id -g)" --env HOME=$home --env TMPDIR=$home --env MDEE_ON_DOCKER=1
+         "${opt[@]}" --workdir "$PWD" "$image"
+         mdee --config plot_local=1 "${_args[@]}")
+    [[ $dryrun ]] && { quote_args "${cmd[@]}"; exit; }
+    command -v docker >/dev/null || die "--docker: docker is not installed"
+    # nothing is fetched to look at a document
+    if ! found=$(docker image inspect --format ok "$image" 2>&1); then
+        [[ ${found,,} == *"no such image"* ]] && die "no image; to get it: docker pull $image"
+        die "--docker: ${found##*$'\n'}"
+    fi
+    exec "${cmd[@]}"
+}
+# A bundled mdee has nothing else to run it with
+[[ ( $docker || $_bundled ) && ! ${MDEE_ON_DOCKER:-} ]] && run_docker "$@"
 
 # Load user config (may set default[theme], default[mode], default[style], etc.)
 [[ -f "$config_file" ]] && . "$config_file" || :
@@ -775,19 +881,6 @@ done
 for file in "$@"; do
     [[ -e "$file" ]] || die "$file: No such file or directory"
 done
-
-# Quote arguments for display: as they are when safe, in '...' otherwise
-quote_args() {
-    local _a _out=()
-    for _a in "$@"; do
-        if [[ $_a =~ ^[-A-Za-z0-9_./:=,+%@]+$ ]]; then
-            _out+=("$_a")
-        else
-            _out+=("'${_a//\'/\'\\\'\'}'")
-        fi
-    done
-    echo "${_out[*]}"
-}
 
 # Define pipeline stage functions
 # In dryrun mode a stage prints its command line instead of running it
@@ -1387,6 +1480,42 @@ stage per line joined with C<|>, without running them.  Arguments
 are quoted so that the output can be pasted into a shell.  The
 environment that B<mdee> sets (C<LESS>, C<LESSANSIENDCHARS>) is not
 shown.  With C<-d>, the stage names are printed to stderr as well.
+
+=item B<-D>, B<--docker>
+
+Run B<mdee> in a container of B<docker>, which has all it uses in it:
+B<pandoc>, B<pandoc-embedz> and B<pandoc-plot> with the libraries for
+the graphs.  B<docker> and B<mdee> are then enough to look at a document
+with C<embedz> blocks and graphs (see B<--expand>).  Mermaid diagrams
+are not drawn there.
+
+The container has no network, and sees only the git repository of each
+file (or its directory, when it is not in one) and the settings in
+F<~/.config/mdee>, none of which it can write.  B<--output> cannot be
+used for this reason.
+
+The image is not pulled: when it is not on the machine, the command to
+get it is shown.
+
+=item B<--bundle>
+
+Print B<mdee> as a single file, which includes what it needs to run
+itself by B<--docker>, and exit.  It runs where only Bash 4.4 or later
+and B<docker> are available (and B<git>, to see the whole repository of
+a file), always in a container, without B<--docker>.
+
+The image installs it.  With no command it prints a script, which puts
+the file in F<~/.local/bin> or F<~/bin>, the one in C<PATH>, or in the
+directory given by C<sh -s DIRECTORY>:
+
+    docker run --rm tecolicom/mdee:VERSION | sh
+
+A file made this way prints itself again.
+
+=item B<--docker-image>=I<IMAGE>
+
+The image for B<--docker>.  The default is C<tecolicom/mdee> with the
+version of B<mdee> as its tag.
 
 =back
 

@@ -1,0 +1,10 @@
+*
+!cpanfile
+!Build.PL
+!META.json
+!LICENSE
+!README.md
+!lib
+!script
+!share
+!docker/install.sh

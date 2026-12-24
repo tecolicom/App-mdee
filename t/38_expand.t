@@ -308,6 +308,37 @@ END
     }
 }
 
+# plot_local: without docker, the commands by their paths
+{
+    my $doc = tempdir(CLEANUP => 1); my $bin = tempdir(CLEANUP => 1);
+    local $ENV{TMPDIR} = tempdir(CLEANUP => 1) . "/it's";
+    mkdir $ENV{TMPDIR} or die;
+    my $cache = "$ENV{TMPDIR}/mdee-plot-$<";
+    my $plot = "```{.matplotlib caption=\"C\"}\nplt.plot()\n```\n";
+    open my $fh, '>', "$doc/a.md" or die; print $fh $plot; close $fh;
+    stub("$bin/docker", "touch $doc/DOCKER\n");
+    my $local = sub {
+        local $ENV{PATH} = "$bin:$system";
+        local $ENV{GETOPTEX_NO_USER_SETTINGS} = 1;
+        open my $p, '-|', $^X, (map { "-I$_" } 'lib', @INC), '-MApp::Greple::md', '-MApp::Greple::md::expand', '-e',
+            '$App::Greple::md::Plot::LOCAL = 1; open STDERR, ">&", *STDOUT; $| = 1; local $/; open F, "<", $ARGV[0]; $_ = <F>;
+             App::Greple::md::expand::expand(App::Greple::Common::FILELABEL() => $ARGV[0]); print', "$doc/a.md" or die;
+        local $/; my $out = <$p>; close $p; $out =~ s/\e\[262m//gr;
+    };
+    stub("$bin/pandoc", "for a; do case \$a in plot-configuration=*) cat \"\${a#*=}\" > $doc/conf ;; esac; done\n"
+         . "pwd > $doc/pwd; echo \"![C]($cache/g.png){#fig:x}\"\n");
+    my $why = "plot_local: timeout pandoc-plot not found; no graph is drawn\n";
+    is($local->(), "mdee: $why~~~ matplotlib error\n$why~~~\n\n$plot", 'plot_local: commands not found');
+    stub("$bin/timeout", "echo \"\$@\" > $doc/args; shift; exec \"\$@\"\n");
+    stub("$bin/pandoc-plot", "cat\n");
+    is($local->(), "![C]($cache/g.png){#fig:x}\n", 'plot_local: a graph');
+    my %got = map { open my $f, '<', "$doc/$_" or die "$_: $!"; local $/; ($_ => scalar <$f>) } qw(args conf pwd);
+    like($got{args}, qr{^60 \Q$bin\E/pandoc .* --filter \Q$bin\E/pandoc-plot }, '... by their paths');
+    is($got{conf}, "directory: '" . $cache =~ s/'/''/gr . "'\n", '... the directory of the graphs');
+    is((split m{/}, $got{pwd} =~ s/\n//r)[-1], (split m{/}, $doc)[-1], '... run in the directory of the document');
+    ok(! -e "$doc/DOCKER", '... docker is not used');
+}
+
 # with pandoc and pandoc-embedz themselves
 SKIP: {
     skip 'no pandoc or pandoc-embedz with embedz-preview', 3

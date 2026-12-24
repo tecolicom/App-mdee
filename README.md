@@ -441,7 +441,8 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
         The image is not pulled.  When there is none, or **docker** is installed
         but is not running, or does not answer in three seconds, the blocks are
         shown as they are, with a message above each of them and on the
-        standard error.  See [App::Greple::md::Plot](https://metacpan.org/pod/App%3A%3AGreple%3A%3Amd%3A%3APlot).
+        standard error.  See [App::Greple::md::Plot](https://metacpan.org/pod/App%3A%3AGreple%3A%3Amd%3A%3APlot), also for `plot_local`,
+        which draws them without **docker** where **mdee** itself is in a container.
 
     When a command fails, the block is shown as it is, with the error
     message above it, in a box with the class of the block on its top.

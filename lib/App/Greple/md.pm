@@ -375,6 +375,9 @@ Available parameters:
     plot_image      image of docker in which --begin expand draws the
                     graphs of pandoc-plot (default:
                     tecolicom/texlive-pandoc-ja)
+    plot_local      draw them without docker, by running the programs
+                    in the document as they are; only for mdee in a
+                    container (default: 0)
     mermaid_command command which draws Mermaid diagrams: mmdc of
                     mermaid-cli, mmdr of mermaid-rs-renderer, or
                     mermaidx of PyPI, by the start of its name; mmdc
@@ -863,6 +866,7 @@ my $config = Getopt::EX::Config->new(
     image_align     => 'center', # where an image is put: left or center
     image_room      => 0,        # columns free at the right of the fold width, for centering
     plot_image      => '',       # image of docker which draws the graphs of expand (default: see App::Greple::md::Plot)
+    plot_local      => 0,        # draw them here, without docker: only in a container
     mermaid_command => '',       # command which draws Mermaid diagrams (default: mmdc, or mmdr when only that is found)
     mermaid_theme   => '',       # theme of Mermaid (default: dark in the dark mode, or default)
     mermaid_background => '',    # background of the diagrams, a color of CSS (default: #0d1117 in the dark mode, or white)
@@ -979,7 +983,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "plot_local!", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -993,7 +997,11 @@ sub finalize {
         /^(?:all|none|simple|multiline|grid|[01])$/
             or die "pandoc_table: all, none, simple, multiline or grid expected: $_\n";
     }
-    { no warnings 'once'; $App::Greple::md::Plot::IMAGE = $config->{plot_image}; }
+    {
+        no warnings 'once';
+        $App::Greple::md::Plot::IMAGE = $config->{plot_image};
+        $App::Greple::md::Plot::LOCAL = $config->{plot_local};
+    }
     $config->{refill} = refill_mode($config->{refill});
     # --hm with no argument gives "": treat as "all"
     my $hm = $config->{heading_markup};

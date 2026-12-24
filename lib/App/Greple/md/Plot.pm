@@ -35,6 +35,13 @@ running or does not answer in three seconds, the blocks are shown as
 they are, with a message above each of them and on the standard error.
 Nothing is said when B<docker> is not installed.
 
+With C<plot_local=1> of L<App::Greple::md>, B<docker> is not used and
+B<pandoc-plot> is run where this module is, for an image of B<docker>
+which has B<mdee> and these commands in it.  B<The programs in the
+document are then run as they are>: it must not be set but in a
+container without network which cannot write the files outside.  It
+cannot be set by a document.
+
 The graphs are put in F<mdee-plot-UID> of the temporary directory,
 which is left for the system to clean up.
 
@@ -58,6 +65,7 @@ use Time::HiRes qw(time);
 
 our $REPOSITORY = 'tecolicom/texlive-pandoc-ja';
 our $IMAGE;		# the one to be used in place of it (plot_image)
+our $LOCAL;		# in a container already: run pandoc-plot here (plot_local)
 our $TIMEOUT = 60;	# seconds for a graph
 our $ANSWER = 3;	# seconds for docker to answer
 my $trouble;		# why docker cannot be used, if it is there
@@ -66,6 +74,7 @@ my $trouble;		# why docker cannot be used, if it is there
 # for: when it is in trouble, it may take a minute to say so.  The
 # images are listed from the newest.
 sub image {
+    return if $LOCAL;
     state $image = do {
         my $name = length($IMAGE // '') ? $IMAGE : $REPOSITORY;
         $name =~ m{\A[a-z0-9][\w./:\@-]*\z}i or die "plot_image: $name: not a name of an image\n";
@@ -82,10 +91,25 @@ sub image {
     length $image ? $image : undef;
 }
 
-# What to tell when no graph is drawn because of docker, or undef
+# True when a graph can be drawn
+sub ready { $LOCAL ? ! defined trouble() : defined image() }
+
+# What to tell when no graph is drawn because of docker, or because of
+# the commands when it is not used, or undef
 sub trouble {
+    if ($LOCAL) {
+        my @none = grep { ! defined in_path($_) } qw(timeout pandoc pandoc-plot);
+        return @none ? "plot_local: @none not found; no graph is drawn\n" : undef;
+    }
     image();
     $trouble;
+}
+
+# The path of a command, not one in a relative directory of PATH
+sub in_path {
+    my $name = shift;
+    my($path) = grep { m{^/} && -f && -x _ } map { "$_/$name" } split /:/, $ENV{PATH} // '';
+    $path;
 }
 
 # The lines a command writes, without its errors; none when it fails or
@@ -156,22 +180,28 @@ sub draw {
     my $conf = File::Temp->new(TEMPLATE => 'plot-XXXXXXXX', DIR => $cache, SUFFIX => '.yml');
     my $fence = '~' x (3 + length join '', $body =~ /~+/g);
     print $in encode_utf8("$fence" . fix_preamble($info, $dir) . "\n$body\n$fence\n");
-    print $conf "directory: /plots\n";
+    my $plots = $LOCAL ? $cache : '/plots';
+    print $conf "directory: '", $plots =~ s/'/''/gr, "'\n";
     close $_ for $in, $conf;
     my($in_name, $conf_name) = map { (File::Spec->splitpath($_->filename))[2] } $in, $conf;
+    my @docker = $LOCAL ? in_path('timeout') : (
+        qw(docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges),
+        '--user', "$<:" . (split ' ', $()[0], qw(--env HOME=/tmp),
+        '--volume', "$top:/work:ro", '--volume', "$cache:/plots",
+        '--workdir', '/work' . substr($dir, length $top),
+        '--entrypoint', 'timeout', image());
+    # by their paths: pandoc takes a filter in the directory of the
+    # document first
+    my($pandoc, $filter) = map { $LOCAL ? in_path($_) : $_ } qw(pandoc pandoc-plot);
     my($status, $out, $err) = $run->(
-        [ qw(docker run --rm --network none --cap-drop ALL --security-opt no-new-privileges),
-          '--user', "$<:" . (split ' ', $()[0], qw(--env HOME=/tmp),
-          '--volume', "$top:/work:ro", '--volume', "$cache:/plots",
-          '--workdir', '/work' . substr($dir, length $top),
-          '--entrypoint', 'timeout', image(), $TIMEOUT,
-          qw(pandoc -f markdown -t markdown-raw_html --wrap=none --filter pandoc-plot),
-          '-M', "plot-configuration=/plots/$conf_name", "/plots/$in_name" ],
-        undef, '', '');
+        [ @docker, $TIMEOUT, $pandoc,
+          qw(-f markdown -t markdown-raw_html --wrap=none --filter), $filter,
+          '-M', "plot-configuration=$plots/$conf_name", "$plots/$in_name" ],
+        $LOCAL ? $file : undef, '', '');
     return ($status, $out, $status >> 8 == 124 ? "Error: stopped after $TIMEOUT seconds\n" : $err) if $status;
-    my($line) = $out =~ /^(!\[.*\]\(\/plots\/.*)$/m
+    my($line) = $out =~ /^(!\[.*\]\(\Q$plots\E\/.*)$/m
         or return (1 << 8, '', $err =~ /\S/ ? script_error($err) : "Error: no graph is made\n");
-    (0, $line =~ s{\]\(\K/plots/}{$cache/}r . "\n", $err);
+    (0, $line =~ s{\]\(\K\Q$plots\E/}{$cache/}r . "\n", $err);
 }
 
 1;

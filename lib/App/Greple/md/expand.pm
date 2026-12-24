@@ -154,7 +154,7 @@ my $BLOCK = qr{
 # the error to be shown with each block, if any, which is told on the
 # standard error as well: it is about the machine, not the document.
 my %plot = (
-    ready => sub { defined App::Greple::md::Plot::image() },
+    ready => \&App::Greple::md::Plot::ready,
     why   => \&App::Greple::md::Plot::trouble,
     call  => sub { App::Greple::md::Plot::draw(\&run, @_) },
 );
@@ -197,11 +197,7 @@ sub ready {
 }
 
 # A command in PATH, but not in a directory relative to the current one
-sub in_path {
-    my $name = shift;
-    my($path) = grep { m{^/} && -f && -x _ } map { "$_/$name" } split /:/, $ENV{PATH} // '';
-    $path;
-}
+sub in_path { App::Greple::md::Plot::in_path(@_) }
 
 # Why the embedz blocks cannot be expanded, or undef.  A filter without
 # embedz-preview has no sandbox.

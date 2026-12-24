@@ -1556,7 +1556,8 @@ by C<--config plot_image=NAME[:TAG]>, or in F<config.sh>:
 The image is not pulled.  When there is none, or B<docker> is installed
 but is not running, or does not answer in three seconds, the blocks are
 shown as they are, with a message above each of them and on the
-standard error.  See L<App::Greple::md::Plot>.
+standard error.  See L<App::Greple::md::Plot>, also for C<plot_local>,
+which draws them without B<docker> where B<mdee> itself is in a container.
 
 =back
 

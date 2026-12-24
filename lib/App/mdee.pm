@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_04";
+our $VERSION = "2.00_05";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_04
+Version 2.00_05
 
 =head1 SYNOPSIS
 
@@ -27,6 +27,7 @@ Version 2.00_04
      -x  --[no-]trace       trace mode (set -x)
      -n  --dryrun           dry-run mode
          --bundle           print mdee in a single file, run by docker
+         --upgrade[=#]      replace that file by a newer version
      -D  --docker           run in a container of docker
          --docker-image=#   image for it (default: tecolicom/mdee:VERSION)
      -s  --style=#          output style (nup/pager/cat/filter/raw)
@@ -343,6 +344,17 @@ directory given by C<sh -s DIRECTORY>:
     docker run --rm tecolicom/mdee:VERSION | sh
 
 A file made this way prints itself again.
+
+=item B<--upgrade>[=I<VERSION>]
+
+Replace the file of B<--bundle>, which is the B<mdee> running, by that
+of the latest release, or of I<VERSION>, and get the image for it.
+This is the only option which fetches anything from the network.  The
+old image is not removed; the command to remove it is shown.
+
+A development version (C<2.00_04>) is taken only when I<VERSION> is
+given, and one newer than the latest release is left as it is.  An
+B<mdee> installed in another way is not changed.
 
 =item B<--docker-image>=I<IMAGE>
 

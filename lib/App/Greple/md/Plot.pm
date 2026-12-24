@@ -4,7 +4,7 @@ use 5.026;
 use warnings;
 use utf8;
 
-our $VERSION = "2.00_04";
+our $VERSION = "2.00_05";
 
 =encoding utf-8
 

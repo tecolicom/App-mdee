@@ -562,8 +562,9 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn)); `--cat-v` does not do it, and
     the table width is the fold width there.  Columns that fit keep
     their width, and the cells of over-wide columns are wrapped.  A cell
-    has no space at its right, so the text of the last column goes up to
-    the end of the width (see `table_gap` in `--table-style`).  Use `--config
+    of such a table has no space at its right, so the text of the last
+    column goes up to the end of the width (see `table_gap` in
+    `--table-style`).  Use `--config
     table_width=0` to disable wrapping, or `--config table_width=N` to
     use a different width.  Per-column
     widths can be given with `--config table_cell=SPEC`, where SPEC
@@ -634,13 +635,16 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     The rules are drawn with `-` with `--no-rule`.
 
     In every style a cell has a space at its left, where the marks of
-    `--table-wrap-mark` and `--table-cell-mark` are put, and no space at
-    its right.  `--config table_gap=N` sets the number of columns between
-    the text of a cell and that place of the next column (default 1): the
-    last of them is the column separator, and the others are spaces at the
-    right of the cell.  With `table_gap=2` a cell of `lattice` has a
-    space on both sides; the spaces at the right end of the table are then
-    left out when the table does not fit the width with them.
+    `--table-wrap-mark` and `--table-cell-mark` are put.  In `lattice`
+    it has a space at its right too when the whole table fits the width
+    with it and no cell has to be wrapped.
+
+    `--config table_gap=N` sets the number of columns between the text of
+    a cell and the place of the marks of the next column: the last of them
+    is the column separator, and the others are spaces at the right of the
+    cell.  The default is `auto`, as above.  `1` gives no space at the
+    right, and `2` gives one in any table; the spaces at the right end of
+    the table are then left out when it does not fit the width with them.
 
 - **--keep** _TYPE_=_WHAT_\[,...\]
 

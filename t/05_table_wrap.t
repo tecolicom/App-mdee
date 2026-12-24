@@ -142,7 +142,14 @@ isnt($boundary, $wrapped, 'table_boundary and table_linebreak change the wrappin
         is(($row->("table_style=$style,table_gap=2"))[1], ' xx   the quick brown fox jumps   z ',
            "$style: table_gap=2");
     }
-    is(($row->(""))[1], " xx$V the quick brown fox jumps$V z", 'lattice: no space at the right of a cell');
+    is(($row->("table_gap=1"))[1], " xx$V the quick brown fox jumps$V z", 'lattice: table_gap=1');
+    # auto: a space at the right when the table fits with it, unwrapped
+    my $wide = " xx $V the quick brown fox jumps $V z ";
+    is(($row->(""))[1], $wide, 'auto: a space at the right of a cell without a width');
+    is(($row->("table_width=" . length $wide))[1], $wide, 'auto: ... in the width which it takes');
+    is(($row->("table_width=" . (length($wide) - 1)))[1], " xx$V the quick brown fox jumps$V z", 'auto: none at all in the width less by one');
+    is(($row->("table_width=20"))[1], ($row->("table_width=20,table_gap=1"))[1], 'auto: none when wrapped');
+    like(run("'-Mmd::config(table_gap=x)' $gap 2>&1")->stdout // '', qr/^(?!.*xx)/s, 'a wrong value is an error');
     is(($row->("table_gap=2"))[1], " xx $V the quick brown fox jumps $V z ", 'lattice: table_gap=2');
 }
 

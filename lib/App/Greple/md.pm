@@ -397,8 +397,10 @@ Available parameters:
                     spaces, a rule per column below the header and
                     below the table
     table_gap       columns between a cell and the mark place of the
-                    next column, the column separator included
-                    (default: 1)
+                    next column, the column separator included, or
+                    auto: 2 in lattice when the table fits
+                    table_width with it, unwrapped, or else 1
+                    (default: auto)
     rule            box-drawing characters (default: 1)
     osc8            OSC 8 hyperlinks (default: 1)
     heading_markup  inline markup in headings (default: 0)
@@ -876,7 +878,7 @@ my $config = Getopt::EX::Config->new(
     omit            => '',       # what is left out of the text, colon separated (comment, front_matter, escape, attribute)
     rule            => 1,        # box-drawing characters for tables
     table_style     => 'lattice', # lattice (or pipe): column separators; 3line, simple: spaces and rules only
-    table_gap       => 1,        # columns from a cell to the mark place of the next column
+    table_gap       => 'auto',   # columns from a cell to the mark place of the next column
     nofork          => 1,        # use nofork+raw for code ref calls
     highlight       => 1,        # syntax highlight of fenced code: 1, the name of a highlighter, or 0
     heading_markup  => 0,        # inline formatting in headings
@@ -982,7 +984,7 @@ sub finalize {
                        "mode|m=s", "base_color|B=s",
                        "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
-                       "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=i",
+                       "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=s",
                        "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "plot_local!", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
@@ -997,6 +999,8 @@ sub finalize {
         /^(?:all|none|simple|multiline|grid|[01])$/
             or die "pandoc_table: all, none, simple, multiline or grid expected: $_\n";
     }
+    $config->{table_gap} =~ /^(?:auto|[0-9]+)$/
+        or die "table_gap: auto or a number expected: $config->{table_gap}\n";
     {
         no warnings 'once';
         $App::Greple::md::Plot::IMAGE = $config->{plot_image};
@@ -2799,7 +2803,7 @@ sub format_rows {
     $block =~ s{<br\h*/?>(?=\x{2028})}{mark_color('br', ${^MATCH})}giep
         if $config->{colorize};
     my($right, $center) = parse_separator(\$block);
-    my @sep_opt;
+    my(@sep_opt, $gap);
     # An escaped pipe (\|) is not a column separator (GFM).  It is
     # left as written, or marked by omit_escapes().
     if ($config->{table_trim}) {
@@ -2812,8 +2816,13 @@ sub format_rows {
         # A no-break space is not trimmed: widen puts one after a
         # character that the terminal draws over two columns, and at
         # the end of a cell it keeps that character off the separator.
-        my $pad = ' ' x (($config->{table_gap} || 1) - 1);
-        @sep_opt = ('-rs', "[^\\S\\x{a0}]*${PIPE}[^\\S\\x{a0}]*", "--item-format= %s$pad", '--table-remove=1,-0', '--padding');
+        # When it is auto, lattice has a space at the right of every
+        # cell if the table fits the width so without wrapping (see
+        # below); 3line and simple have two columns between the
+        # texts already.
+        $gap = $config->{table_gap};
+        $gap = $open ? 1 : 0 if $gap eq 'auto';
+        @sep_opt = ('-rs', "[^\\S\\x{a0}]*${PIPE}[^\\S\\x{a0}]*", '--table-remove=1,-0', '--padding');
     } else {
         $_++ for @$right, @$center;
         @sep_opt = ('-rs', $PIPE);
@@ -2825,10 +2834,10 @@ sub format_rows {
     # Fit table into table_width and/or per-column widths (table_cell).
     # table_cell entries are colon separated because comma separates
     # config parameters; non-trim mode has a phantom first column.
-    my @fit;
+    my(@fit, @width);
     if ($config->{table_width} > 0) {
         my $room = ansi_width($prefix);
-        push @fit, '-w', max($config->{table_width} - $room, 1);
+        @width = ('-w', max($config->{table_width} - $room, 1));
     }
     if ((my $cell = $config->{table_cell}) ne '') {
         $cell =~ tr/:/,/;
@@ -2849,7 +2858,19 @@ sub format_rows {
     my @wrap = map { "--$_=" . $config->{"table_$_"} } qw(runin runout boundary linebreak);
     # kept intact, the lines of a row come joined by GS (see below)
     push @wrap, '--table-group' if intact('table') and table_keep() ne 'none';
-    my $formatted = call_ansicolumn($block, @sep_opt, '-o', $sep, '-t', '--cu=1', @align, @fit, @wrap);
+    my $format = sub {
+        my($gap, @width) = @_;
+        my @item = defined $gap ? '--item-format= %s' . ' ' x ($gap - 1) : ();
+        call_ansicolumn($block, @sep_opt, @item, '-o', $sep, '-t', '--cu=1', @align, @width, @fit, @wrap);
+    };
+    my $formatted;
+    if (defined $gap && $gap == 0) {   # auto: as wide as it is, first
+        $formatted = $format->(2);
+        my($first) = $formatted =~ /^([^\n$GROUP_SEP]*)/;
+        undef $formatted if @width && ansi_width($first) > $width[1];
+        $gap = 1;
+    }
+    $formatted //= $format->($gap, @width);
     my $table = fix_separator($formatted, $sep);
     if ($open) {
         # blank the column separators and add the rules

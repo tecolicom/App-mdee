@@ -90,7 +90,7 @@ sub show {
     binmode $fh, ':encoding(utf-8)';
     print $fh $text;
     close $fh;
-    my $out = run("'-Mmd::config($config)' --cm code_tick= --cm emphasis_mark='sub{\"\"}' -- $file")->stdout;
+    my $out = run("'-Mmd::config(table_gap=1,$config)' --cm code_tick= --cm emphasis_mark='sub{\"\"}' -- $file")->stdout;
     $out =~ s/\e\[[\d;]*[mK]//g;
     $out;
 }

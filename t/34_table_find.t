@@ -22,7 +22,7 @@ sub show {
     my($fh, $file) = tempfile(SUFFIX => '.md', UNLINK => 1);
     print $fh map { "# T\n\n$_\n" } @text;
     close $fh;
-    my $out = run("'-Mmd::config($config)' -- $file")->stdout;
+    my $out = run("'-Mmd::config(table_gap=1,$config)' -- $file")->stdout;
     unlike($out, qr/\e\[25[6-9]m/, "$config: no mark is left");
     $out =~ s/\e\[[\d;]*[mK]//g;
     $out =~ tr/\x1d\x1f/\n\n/ if $config =~ /intact/;

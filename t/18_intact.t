@@ -134,7 +134,7 @@ SKIP: {
     print $fh "# h\n\nparagraph\n\n| a | b |\n| - | - |\n| c | d |\n| e | f |\n| g | h |\n";
     close $fh;
     for my $parser ($parsers[0]) {
-        my $r = run("'-Mmd::config($cfg,intact=table,refill=1,refill_parser=$parser)' $file");
+        my $r = run("'-Mmd::config($cfg,table_gap=1,intact=table,refill=1,refill_parser=$parser)' $file");
         is($r->status, 0, "refill with $parser: no error");
         like($strip->($r->stdout), qr/ c\x{2502} d$US e/, "refill with $parser: the table");
     }

@@ -369,15 +369,17 @@ version_number() {   # 2.00_04 -> 2000400, to compare
 run_upgrade() {
     local want=$1 repo=tecolicom/mdee self=${BASH_SOURCE[0]} dir to had
     [[ $want == latest || $want =~ ^[0-9]+\.[0-9][0-9_]*$ ]] || die "--upgrade: $want: not a version"
-    [[ $_bundled ]] ||
-        die "--upgrade is for the single file of --bundle; to upgrade this one: cpanm App::mdee"
-    [[ $dryrun ]] && { quote_args docker pull "$repo:$want"; exit; }
     while [[ -L $self ]]; do   # the file itself, not a link to it
         dir=$(cd -P -- "$(dirname -- "$self")" && pwd)
         self=$(readlink -- "$self")
         [[ $self == /* ]] || self=$dir/$self
     done
     dir=$(cd -P -- "$(dirname -- "$self")" && pwd) && self=$dir/${self##*/}
+    if [[ ! $_bundled ]]; then   # only Homebrew can be told
+        [[ $self == */Cellar/* ]] && die "--upgrade is for the single file of --bundle; for this one: brew upgrade app-mdee"
+        die "--upgrade is for the single file of --bundle; upgrade $self in the way it was installed (cpanm App::mdee, for example)"
+    fi
+    [[ $dryrun ]] && { quote_args docker pull "$repo:$want"; exit; }
     [[ -w $dir ]] || die "--upgrade: cannot write in $dir"
     command -v docker >/dev/null || die "--upgrade: docker is not installed"
     docker image inspect "$repo:latest" >/dev/null 2>&1 && had=1 || had=

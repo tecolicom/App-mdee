@@ -157,7 +157,12 @@ END
     }
 }
 $put->('log', '');
-like(`$mdee --upgrade 2>&1 </dev/null`, qr/^mdee: --upgrade is for the single file .*cpanm App::mdee$/, 'not for an mdee installed in another way');
+like(`$mdee --upgrade 2>&1 </dev/null`, qr/^mdee: --upgrade is for the single file .*\Q$mdee\E in the way it was installed/, 'not for an mdee installed in another way');
+{
+    my $cellar = "$dir/Cellar/app-mdee/1/bin";
+    system("mkdir -p $cellar && cp $mdee $cellar/mdee && ln -s $cellar/mdee $dir/other/brewed") == 0 or die;
+    like(`$dir/other/brewed --upgrade 2>&1 </dev/null`, qr/brew upgrade app-mdee$/, '... by Homebrew');
+}
 is(-s "$dir/log", 0, '... docker is not run');
 
 done_testing;

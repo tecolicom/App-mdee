@@ -2,6 +2,29 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_03 2026-12-24T03:44:07Z
+
+    - The code blocks of embedz are replaced by the Markdown which
+      pandoc-embedz (1.1.0 or later) makes, and the graphs of pandoc-plot
+      (matplotlib, plotly_python) are drawn in a container of docker, so
+      that a report can be looked at without making a PDF.  When it cannot
+      be done, the reason is told above the block and on the standard
+      error.  --no-expand shows the blocks as they are
+
+    - expand_command[CLASS] in config.sh gives a command to expand the
+      blocks of a class, and --config plot_image=NAME:TAG the image of
+      docker
+
+    - With lang in the front matter, the parts in other languages
+      (::: en to :::) are left out
+
+    - An image with attributes of pandoc after it is shown.  The
+      attributes after a heading or an image have the color attribute, and
+      omit=attribute leaves them out
+
+    - A backslash at the end of a cell of a multiline table breaks the
+      line, as in pandoc
+
 2.00_02 2026-12-22T11:10:56Z
 
     - Tables are found and formatted also in lists and block quotes, and

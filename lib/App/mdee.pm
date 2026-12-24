@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_02";
+our $VERSION = "2.00_03";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_02
+Version 2.00_03
 
 =head1 SYNOPSIS
 
@@ -34,6 +34,9 @@ Version 2.00_02
                             qiita, zenn or none (default: commonmark
                             when folding is on)
      -r                     reverse the default of --refill
+         --[no-]expand      show what the code blocks of embedz and
+                            pandoc-plot make (default: on when folding
+                            is on)
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
          --[no-]nup         nup paged output (default: on)
@@ -159,6 +162,7 @@ Others are always processed for structural integrity.
               image_missing    (an image whose file is not found)
               message          (a message from a command, below its part)
               source_note      (what only the code of a diagram not shown says)
+              attribute        (attributes of pandoc after a heading or an image)
 
 Tables and list item folding are controlled by C<--table> and
 C<--fold> options, not by C<--show>.
@@ -440,6 +444,64 @@ YAML between C<---> lines (or ended by C<...>), is left as it is
 and shown as a code block; C<--config front_matter=0> takes its lines
 as Markdown.
 
+=item B<--expand>, B<--no-expand>
+
+Show what the code blocks which a filter of pandoc turns into text,
+tables or images make, in place of the blocks.  These are expanded when
+the command is on the machine, and shown as they are when not:
+
+=over 4
+
+=item C<embedz>
+
+The Markdown made by B<pandoc-embedz>, 1.1.0 or later, and B<pandoc>.
+When one of them is not installed, or B<pandoc-embedz> is too old, the blocks are shown as they are, with a message above the
+first one and on the standard error.  The files of definitions are
+those in C<embedz.require> of the front matter:
+
+    ---
+    lang: ja
+    embedz:
+      require:
+        - ../definitions.md
+    ---
+
+=item C<.matplotlib>, C<.plotly_python>
+
+The graphs of B<pandoc-plot>.  The program in the block is run in a
+container of B<docker> without network, by the newest image of
+C<tecolicom/texlive-pandoc-ja> on the machine.  Another image is given
+by C<--config plot_image=NAME[:TAG]>, or in F<config.sh>:
+
+    md_config+=(plot_image=NAME:TAG)
+
+The image is not pulled.  When there is none, or B<docker> is installed
+but is not running, or does not answer in three seconds, the blocks are
+shown as they are, with a message above each of them and on the
+standard error.  See L<App::Greple::md::Plot>.
+
+=back
+
+When a command fails, the block is shown as it is, with the error
+message above it, in a box with the class of the block on its top.
+
+When the front matter has C<lang>, the parts of the document in another
+language (from C<::: en> to C<:::>, for C<lang: ja>) are left out.
+
+This is the default when the lines are folded (C<nup>, C<pager> and
+C<cat>); C<default[expand]> in the configuration file changes it.
+
+Commands for other blocks are given in F<config.sh> by the class of the
+block.  An empty one turns off that of the class:
+
+    expand_command[csv]='csv2md'
+    expand_command[matplotlib]=
+
+The command is run in the directory of the document, with the contents
+of the block as its standard input, and the text after the fence and the
+name of the document as its arguments.  It writes Markdown.  See
+L<App::Greple::md::expand>.
+
 =item B<--[no-]table>
 
 Enable or disable table formatting.  When enabled, Markdown tables
@@ -465,7 +527,8 @@ C<simple_tables> and C<multiline_tables> of pandoc are formatted in the
 same way.  The columns are taken by the place of the dashes, and aligned
 by the place of the header over them, as pandoc does.  The lines of a
 cell of a multiline table are joined, and a backslash at the end of one
-breaks it.  A text which goes over the start of the next dashes is cut there,
+breaks it; at the end of the cell it leaves an empty line, as in the output
+of pandoc.  A text which goes over the start of the next dashes is cut there,
 as by pandoc.  C<grid_tables> are shown as they are written, with their marks
 (C<**> and the like), and so are the others with C<--no-table>; a line
 wider than the pane goes on to the next line, as in a terminal.  These
@@ -904,6 +967,7 @@ Available labels:
     image_missing     Images whose file is not found
     message           Messages of the commands run (mmdr), not of the text
     source_note       Notes in place of the code of a diagram (diagram_source=0)
+    attribute         Attributes of pandoc after a heading or an image
     link_mark         Link/image brackets (overrides emphasis_mark)
     br_mark           <br> breaking a table cell (overrides emphasis_mark)
     blockquote        Blockquote marker (>)
@@ -939,6 +1003,10 @@ C<italic>, C<strike>.
     mdee --hm all file.md              # all markup
     mdee --hm bold file.md             # bold only
     mdee --hm bold:italic file.md      # bold and italic
+
+The attributes of pandoc after a heading or an image, such as
+C<{#id .class key="value"}>, are in the C<attribute> color, and
+C<--config omit=attribute> leaves them out.
 
 =item B<--show>=I<FIELD>[=I<VALUE>],...
 
@@ -1629,6 +1697,8 @@ The C<default> associative array supports the following keys:
 =item C<default[refill]> - Corresponds to C<--refill> (e.g., C<none>, C<qiita>; C<1> is C<commonmark>)
 
 =item C<default[lateral]> - Corresponds to C<--lateral> (C<1> to enable)
+
+=item C<default[expand]> - Corresponds to C<--expand> (C<1>, or empty for C<--no-expand>)
 
 =item C<default[keep]> - Corresponds to C<--keep> (e.g., C<table=all>)
 

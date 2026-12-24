@@ -137,9 +137,15 @@ sub stub {
     open my $fh, '>', $path or die; print $fh "#!/bin/sh\n$script"; close $fh; chmod 0755, $path;
 }
 # in a process of its own: a command is looked for once
+# with only a few commands of the system: pandoc and docker may be in /usr/bin
+my $system = tempdir(CLEANUP => 1);
+for my $name (qw(sh cat sleep)) {
+    my($path) = grep { -x } map { "$_/$name" } qw(/bin /usr/bin) or die "$name: not found";
+    symlink $path, "$system/$name" or die "$name: $!";
+}
 sub alone {
     my($path, $text, $file) = @_;
-    local $ENV{PATH} = "$path:/usr/bin:/bin";
+    local $ENV{PATH} = "$path:$system";
     local $ENV{MDEE_EXPAND} = $_[3] // '';
     open my $fh, '>', $file or die; print $fh $text; close $fh;
     open my $p, '-|', $^X, (map { "-I$_" } 'lib', @INC), '-CSD', '-MApp::Greple::md', '-MApp::Greple::md::expand', '-e',

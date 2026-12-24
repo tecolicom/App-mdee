@@ -322,6 +322,9 @@ Available parameters:
                     (App::Greple::md::Mermaid)
     image_rows      maximum rows of an image (default: 0, the
                     terminal height minus four lines)
+    pane_height     the height of a pane with its border, in lines,
+                    when it is not that of the terminal: an image is
+                    not made higher than it (default: 0)
     image_term      size of the terminal as COLSxROWS:WxH, the
                     columns and rows and the width and height of a
                     cell in pixels (default: read from /dev/tty)
@@ -859,6 +862,7 @@ my $config = Getopt::EX::Config->new(
     note            => { error => "shadow-box", source => "box" },  # border style of the notes, per kind
     image_types     => '',       # types of images shown, colon separated (png:jpeg:gif)
     image_rows      => 0,        # rows that an image may take (0: those of the terminal but four)
+    pane_height     => 0,        # lines of a pane with its border (0: those of the terminal but one)
     image_term      => '',       # size of the terminal, COLSxROWS:WxH (default: of /dev/tty)
     image_tty       => '',       # where the data of the images goes (default: /dev/tty)
     image_osc       => 0,        # tell the file of each image in its rows, for ansi2pdf
@@ -985,7 +989,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=s",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "plot_local!", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "pane_height=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "plot_local!", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1306,13 +1310,21 @@ sub heading_lines {
 
 # The most rows of an image, with the lines above it which are kept in
 # the same pane.  Without them it is left to Text::ANSI::Image, or given
-# by image_rows.
+# by image_rows, when the pane is as high as the terminal.  MARGIN is
+# the borders, the line of the image and the prompt of the pager, which
+# is not in pane_height.
 sub image_rows {
     my($img, $above) = @_;
     my $rows = $config->{image_rows};
-    $above and my $height = ($img->terminal)[1] or return $rows;
-    my $room = $height - $Text::ANSI::Image::MARGIN - $above;
-    $room < 1 ? $rows : min($room, $rows || $room);
+    my $pane = $config->{pane_height};
+    my $height = $pane ? $pane + 1 : $above ? ($img->terminal)[1] : 0
+        or return $rows;
+    my $most = $height - $Text::ANSI::Image::MARGIN;
+    my $room = $most - ($above || 0);
+    # no room below the headings: they are not kept with it
+    $room = $most if $room < 1;
+    return $pane ? 1 : $rows if $room < 1;
+    min($room, $rows || $room);
 }
 
 # The most columns that an image takes (image_width): a percentage of
@@ -1574,7 +1586,7 @@ my %colorize = (
             if (@diagram and $diagram->($lang, $start)) {
                 my $file = shift @diagram;
                 my $error = shift @error;
-                @rows = $img->rows($file, width => image_width($img, $width), rows => $config->{image_rows})
+                @rows = $img->rows($file, width => image_width($img, $width), rows => image_rows($img))
                     if $img and $file;
                 @rows = align_rows($img, $width, @rows);
                 @message = note_lines(error => $width, @$error) if $error and not @rows;
@@ -1691,6 +1703,10 @@ my %colorize = (
                 ? 1 + (restore(substr($_, 0, $-[0])) =~ tr/\n//) : 0;
             my $above = heading_lines(substr($_, 0, $-[0]));
             my($line, $url, $attr) = @+{qw(line url attr)};
+            # a long line of an image is folded in the pane, and takes
+            # more lines than the one in the margin
+            $above += int((ansi_width($line) - 1) / $width)
+                if $width and intact('image') and $config->{image_source};
             # the width and height of an <img> are its size in pixels of
             # CSS, as a browser shows it; a percentage is not taken
             my @size;

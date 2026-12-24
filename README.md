@@ -1202,7 +1202,8 @@ image of high resolution, with twice as many pixels as its size, is
 drawn finer on a Retina display, as in a browser.
 
 An image is reduced to fit within 90% of the fold width, and within
-the terminal height minus four lines: a large image does not fill the
+the height of the terminal, or of a pane with `-C2,2` or `-P`, minus
+a few lines: a large image does not fill the
 width of the text.  `--config image_width=100%` lets it take the
 whole width, and `image_width=60` takes 60 columns at most.  A small
 image is not made larger.  With nup, an

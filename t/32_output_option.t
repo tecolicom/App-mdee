@@ -239,6 +239,19 @@ subtest q(image option) => sub {
     unlike($out, qr/^ti=\[\]$/m, q(--image-inline: sent again with less 700));
     like(`$mdee -n --image-inline=none $md 2>&1`, qr/^greple /m, q(--image-inline=none is accepted));
 
+    # An image is made to fit the pane, whose height is told by nup
+    # with the number of rows or the height of a page
+    my $pane = sub {
+	`env TERM_PROGRAM=ghostty LESS=-R NUP_PAGER=$less715 NUP_PAGE_PAGER= PAGER=$less715 COLUMNS=200 $mdee -n @_ $md 2>&1`
+	    =~ /image_types=.*?pane_height=(\d+)/ ? $1 : undef;
+    };
+    is($pane->('-C2'), undef, q(-C2: images as high as the terminal));
+    is($pane->('-C2 -P20'), 20, q(-P20: the height of the panes));
+    for my $rows ('-C2,2', '-C1,2', '-C2 -R2') {
+	my($height) = `nup $rows --geometry` =~ /height=(\d+)/;
+	is($pane->($rows), $height, "$rows: the height of the panes");
+    }
+
     # The terminal tells its name, and whether it takes the images and
     # reads the files (MDEE_PROBE in place of asking it): its name is
     # believed before the environment, and with less 715 the images

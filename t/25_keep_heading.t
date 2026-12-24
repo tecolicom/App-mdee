@@ -27,6 +27,8 @@ sub png {
     close $fh;
 }
 png("$dir/a.png", 64, 68);	# 2 rows in 16x34 cells
+png("$dir/mid.png", 320, 408);	# 12 rows
+png("$dir/low.png", 64, 204);	# 6 rows
 png("$dir/tall.png", 320, 680);	# 20 rows, all that the terminal has for an image
 
 sub out {
@@ -97,6 +99,21 @@ is_deeply(needs("# A\n\na\nb\nc\n\nd\n", 'keep.heading-with=9'), [ 5 ], 'heading
     is($rows->("# A\n\ntext\n\n![a](tall.png)\n", $img), 20, 'tall image after text');
     is($rows->("# A\n\n![a](tall.png)\n", "$img,keep.heading-with=0"), 20, 'tall image without keep.heading-with');
     is($rows->("# A\n\n![a](tall.png)\n", "$img,image_rows=10"), 10, 'lower by image_rows');
+
+    # a pane lower than the terminal (rows of nup): 11 lines are 2 of
+    # the border, the line of the image, and 8 rows
+    # (only the header of the files is real: they cannot be made less than half)
+    is($rows->("a\n\n![a](mid.png)\n", "$img,pane_height=11"), 8, 'pane_height: tall image');
+    is($rows->("# A\n\n![a](mid.png)\n", "$img,pane_height=11"), 6, 'pane_height: after a heading');
+    is_deeply(needs("# A\n\n![a](mid.png)\n", "$img,pane_height=11"), [ 9 ], 'pane_height: all fit in a pane');
+    is($rows->("a\n\n![a](low.png)\n", "$img,pane_height=11,image_rows=5"), 5, 'pane_height: lower by image_rows');
+    is($rows->("a\n\n![a](a.png)\n", "$img,pane_height=11"), 2, 'pane_height: small image');
+    is($rows->("# A\n\n## B\n\n![a](low.png)\n", "$img,pane_height=6"), 3, 'pane_height: no room below the headings');
+    is($rows->("a\n\n![a](a.png)\n", "$img,pane_height=3"), 1, 'pane_height: no room at all');
+    is($rows->("a\n\n![" . "a" x 50 . "](mid.png)\n", "$img,pane_height=11,fold=1,fold_width=40"), 7,
+       'pane_height: the line of the image is folded in two');
+    is($rows->("a\n\n![" . "a" x 50 . "](mid.png)\n", "$img,pane_height=11,fold=1,fold_width=40,image_source=0"), 8,
+       'pane_height: a long line which is not shown');
 }
 
 # off, and the same text

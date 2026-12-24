@@ -610,9 +610,20 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     between the columns, `│` or `|` depending on `--rule`.  `pipe` is
     another name of it, kept for compatibility:
 
+         Left │ Center │ Right │ Default
+        ──────┼────────┼───────┼─────────
+         a    │   b    │     c │ d
+
+    A cell has a space on both sides when the whole table fits the width
+    so.  When it does not, no cell has a space at its right, to leave more
+    room for the text, and the cells are wrapped if they still do not fit:
+
          Left│ Center│ Right│ Default
         ─────┼───────┼──────┼────────
          a   │   b   │     c│ d
+
+    `--config table_gap=1` draws every table in the second way, and
+    `table_gap=2` in the first (see below).
 
     `3line` separates the columns by spaces only and draws three rules: a
     rule the width of the table above and below it, and a rule per column
@@ -635,16 +646,13 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     The rules are drawn with `-` with `--no-rule`.
 
     In every style a cell has a space at its left, where the marks of
-    `--table-wrap-mark` and `--table-cell-mark` are put.  In `lattice`
-    it has a space at its right too when the whole table fits the width
-    with it and no cell has to be wrapped.
-
-    `--config table_gap=N` sets the number of columns between the text of
-    a cell and the place of the marks of the next column: the last of them
-    is the column separator, and the others are spaces at the right of the
-    cell.  The default is `auto`, as above.  `1` gives no space at the
-    right, and `2` gives one in any table; the spaces at the right end of
-    the table are then left out when it does not fit the width with them.
+    `--table-wrap-mark` and `--table-cell-mark` are put.  `--config
+    table_gap=N` sets the number of columns between the text of a cell and
+    that place of the next column: the last of them is the column
+    separator, and the others are spaces at the right of the cell.  The
+    default is `auto`: 2 or 1 in `lattice`, by the width of the table,
+    and 1 in the other styles.  With a number, the spaces at the right end
+    of the table are left out when it does not fit the width with them.
 
 - **--keep** _TYPE_=_WHAT_\[,...\]
 

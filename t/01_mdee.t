@@ -593,6 +593,15 @@ subtest 'share theme doubleline' => sub {
     like($h4->('', @$_), qr/4:2;1m#* ?Heading 4/, "double underline with @$_") for @good;
     unlike($h4->('', @$_), qr/4:2/, "no double underline with @$_") for @bad;
     unlike($h4->(''), qr/4:2/, 'no double underline without the variables');
+    # the clients of herdr, as ps tells
+    my $ps = tempdir(CLEANUP => 1);
+    for ([ 'herdr TERM_PROGRAM=ghostty', 1 ], [ '/x/herdr -s a TERM_PROGRAM=Apple_Terminal A=1', 0 ],
+         [ '/x/herdr server TERM_PROGRAM=Apple_Terminal', 1 ], [ 'vi herdr TERM_PROGRAM=Apple_Terminal', 1 ]) {
+        my($line, $double) = @$_;
+        open my $fh, '>', "$ps/ps" or die; print $fh "#!/bin/sh\necho '$line'\n"; close $fh; chmod 0755, "$ps/ps";
+        my $out = $h4->('', TERM_PROGRAM => 'herdr', PATH => "$ps:$ENV{PATH}");
+        $double ? like($out, qr/4:2/, "herdr: $line") : unlike($out, qr/4:2/, "herdr: $line");
+    }
     unlike($h4->('--no-theme', TERM_PROGRAM => 'iTerm.app'), qr/4:2/, 'no double underline without the theme');
     unlike($h4->('', TERM => $_, KITTY_WINDOW_ID => 1), qr/4:2/, "no double underline in TERM=$_") for qw(screen-256color tmux-256color);
 };

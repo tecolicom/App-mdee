@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_05";
+our $VERSION = "2.00_06";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_05
+Version 2.00_06
 
 =head1 SYNOPSIS
 
@@ -601,8 +601,9 @@ sent to nup to be kept intact, not folded (see C<--intact> of
 L<ansicolumn(1)|App::ansicolumn>); C<--cat-v> does not do it, and
 the table width is the fold width there.  Columns that fit keep
 their width, and the cells of over-wide columns are wrapped.  A cell
-has no space at its right, so the text of the last column goes up to
-the end of the width (see C<table_gap> in C<--table-style>).  Use C<--config
+of such a table has no space at its right, so the text of the last
+column goes up to the end of the width (see C<table_gap> in
+C<--table-style>).  Use C<--config
 table_width=0> to disable wrapping, or C<--config table_width=N> to
 use a different width.  Per-column
 widths can be given with C<--config table_cell=SPEC>, where SPEC
@@ -648,9 +649,20 @@ Select how tables are drawn.  C<lattice> (default) keeps a separator
 between the columns, C<│> or C<|> depending on C<--rule>.  C<pipe> is
 another name of it, kept for compatibility:
 
+     Left │ Center │ Right │ Default
+    ──────┼────────┼───────┼─────────
+     a    │   b    │     c │ d
+
+A cell has a space on both sides when the whole table fits the width
+so.  When it does not, no cell has a space at its right, to leave more
+room for the text, and the cells are wrapped if they still do not fit:
+
      Left│ Center│ Right│ Default
     ─────┼───────┼──────┼────────
      a   │   b   │     c│ d
+
+C<--config table_gap=1> draws every table in the second way, and
+C<table_gap=2> in the first (see below).
 
 C<3line> separates the columns by spaces only and draws three rules: a
 rule the width of the table above and below it, and a rule per column
@@ -673,13 +685,13 @@ rule per column below the header and below the table.
 The rules are drawn with C<-> with C<--no-rule>.
 
 In every style a cell has a space at its left, where the marks of
-C<--table-wrap-mark> and C<--table-cell-mark> are put, and no space at
-its right.  C<--config table_gap=N> sets the number of columns between
-the text of a cell and that place of the next column (default 1): the
-last of them is the column separator, and the others are spaces at the
-right of the cell.  With C<table_gap=2> a cell of C<lattice> has a
-space on both sides; the spaces at the right end of the table are then
-left out when the table does not fit the width with them.
+C<--table-wrap-mark> and C<--table-cell-mark> are put.  C<--config
+table_gap=N> sets the number of columns between the text of a cell and
+that place of the next column: the last of them is the column
+separator, and the others are spaces at the right of the cell.  The
+default is C<auto>: 2 or 1 in C<lattice>, by the width of the table,
+and 1 in the other styles.  With a number, the spaces at the right end
+of the table are left out when it does not fit the width with them.
 
 =item B<--keep> I<TYPE>=I<WHAT>[,...]
 
@@ -1123,7 +1135,7 @@ as C<-C2 -R2>.  When not specified (or 0),
 the number of columns is calculated from the output width
 (C<--width>, default terminal width) and C<--pane-width>.  If only 1 column fits, nup formatting
 is preserved but pagination is handled by the pager instead, without
-the border.
+the border, unless the number of rows is given, as C<-C1,2>.
 Use C<--nup> to force nup's native pagination even in single column.
 
 =item B<-1> .. B<-9>
@@ -1283,7 +1295,8 @@ image of high resolution, with twice as many pixels as its size, is
 drawn finer on a Retina display, as in a browser.
 
 An image is reduced to fit within 90% of the fold width, and within
-the terminal height minus four lines: a large image does not fill the
+the height of the terminal, or of a pane with C<-C2,2> or C<-P>, minus
+a few lines: a large image does not fill the
 width of the text.  C<--config image_width=100%> lets it take the
 whole width, and C<image_width=60> takes 60 columns at most.  A small
 image is not made larger.  With nup, an

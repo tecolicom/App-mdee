@@ -2,6 +2,24 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_06 2026-12-26T18:01:17Z
+
+    - A table cell has a space at its right in lattice, the default
+      style, when the table fits the width so.  When it does not, it is
+      drawn as before; --config table_gap=1 draws all tables so
+
+    - -C1,2 makes pages of a single column: the number of rows had no
+      effect with one column
+
+    - With the number of rows given (-C2,2), or -P, an image is made to
+      fit the height of a pane; it was divided across the panes
+
+    - App::nup 2.05 is required: with -C2,2, j and k move by the height
+      of a pane, and the pages do not go out of place
+
+    - App::ansicolumn 2.01 is required: a table with many columns fits
+      a narrow width, which it overflowed
+
 2.00_05 2026-12-24T06:55:57Z
 
     - --upgrade replaces the single file of --bundle by that of the

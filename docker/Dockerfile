@@ -34,11 +34,21 @@ RUN cpanm -q --notest -L /opt/mdee /tmp/mdee
 RUN apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends locales \
     && for l in en_US ja_JP; do localedef --no-archive -i $l -f UTF-8 $l.UTF-8 || exit 1; done
 
+# mmdc, for the Mermaid diagrams, which draws by the chromium below
+FROM debian:trixie-slim AS node
+RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
+    nodejs npm ca-certificates
+RUN PUPPETEER_SKIP_DOWNLOAD=1 npm install -g --silent --prefix /opt/node @mermaid-js/mermaid-cli@12.2.0
+# The sandbox of chromium does not work without the capabilities which
+# mdee --docker drops; the container, without network, is in its place
+RUN printf '#!/bin/sh\nexec chromium --no-sandbox "$@"\n' > /opt/node/bin/chromium-nosandbox \
+    && chmod 755 /opt/node/bin/chromium-nosandbox
+
 FROM debian:trixie-slim
 RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
         perl git ca-certificates python3-venv \
         ncurses-bin libncursesw6 liblua5.4-0 libgmp10 zlib1g libcmark0.30.2 \
-        chromium fonts-ipaexfont-gothic imagemagick \
+        chromium fonts-ipaexfont-gothic imagemagick nodejs \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/py \
     && /opt/py/bin/pip install -q --no-cache-dir \
@@ -47,9 +57,11 @@ RUN python3 -m venv /opt/py \
 COPY --from=pandoc /usr/local/bin/pandoc /usr/local/bin/pandoc-plot /usr/local/bin/
 COPY --from=build /opt/mdee /opt/mdee
 COPY --from=build /usr/lib/locale /usr/lib/locale
-ENV PATH=/opt/mdee/bin:/opt/py/bin:/usr/local/bin:/usr/bin:/bin \
-    PERL5LIB=/opt/mdee/lib/perl5 LANG=C.UTF-8 LESSCHARSET=utf-8
-RUN mdee --version && less --version | head -1 && pandoc-embedz --version && pandoc-plot --version && magick -version
+COPY --from=node /opt/node /opt/node
+ENV PATH=/opt/mdee/bin:/opt/py/bin:/opt/node/bin:/usr/local/bin:/usr/bin:/bin \
+    PERL5LIB=/opt/mdee/lib/perl5 LANG=C.UTF-8 LESSCHARSET=utf-8 \
+    PUPPETEER_EXECUTABLE_PATH=/opt/node/bin/chromium-nosandbox
+RUN mdee --version && less --version | head -1 && pandoc-embedz --version && pandoc-plot --version && magick -version && mmdc --version
 
 # With no command, print the script which installs mdee --bundle:
 #   docker run --rm tecolicom/mdee | sh

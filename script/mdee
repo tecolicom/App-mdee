@@ -1559,10 +1559,10 @@ shown.  With C<-d>, the stage names are printed to stderr as well.
 =item B<-D>, B<--docker>
 
 Run B<mdee> in a container of B<docker>, which has all it uses in it:
-B<pandoc>, B<pandoc-embedz> and B<pandoc-plot> with the libraries for
-the graphs.  B<docker> and B<mdee> are then enough to look at a document
-with C<embedz> blocks and graphs (see B<--expand>).  Mermaid diagrams
-are not drawn there.
+B<pandoc>, B<pandoc-embedz>, B<pandoc-plot> with the libraries for the
+graphs, and B<mmdc> for Mermaid diagrams.  B<docker> and B<mdee> are
+then enough to look at a document with C<embedz> blocks, graphs (see
+B<--expand>) and diagrams.
 
 The container has no network, and sees only the git repository of each
 file (or its directory, when it is not in one) and the settings in

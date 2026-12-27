@@ -298,10 +298,10 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
 - **-D**, **--docker**
 
     Run **mdee** in a container of **docker**, which has all it uses in it:
-    **pandoc**, **pandoc-embedz** and **pandoc-plot** with the libraries for
-    the graphs.  **docker** and **mdee** are then enough to look at a document
-    with `embedz` blocks and graphs (see **--expand**).  Mermaid diagrams
-    are not drawn there.
+    **pandoc**, **pandoc-embedz**, **pandoc-plot** with the libraries for the
+    graphs, and **mmdc** for Mermaid diagrams.  **docker** and **mdee** are
+    then enough to look at a document with `embedz` blocks, graphs (see
+    **--expand**) and diagrams.
 
     The container has no network, and sees only the git repository of each
     file (or its directory, when it is not in one) and the settings in

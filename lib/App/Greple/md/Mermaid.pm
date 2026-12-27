@@ -144,7 +144,9 @@ sub browser {
 }
 
 # The directory of the drawn diagrams, mdee-mermaid-UID in the
-# temporary directory, or undef when there is no place for it: a real
+# temporary directory (or in MDEE_CACHE_DIR, which mdee --docker gives:
+# the terminal reads the images by their paths, and those of the
+# container are not there), or undef when there is no place for it: a real
 # directory of the user, not a symbolic link, which nobody else can
 # read, for /tmp is shared.  A diagram is kept by the digest of the
 # command, its options and the code, so that the same diagram is the
@@ -154,7 +156,7 @@ sub browser {
 sub cache_dir {
     # absolute, for the command is run in another directory (see run)
     my $dir = File::Spec->rel2abs(
-	File::Spec->catdir(File::Spec->tmpdir, "mdee-mermaid-$>"));
+	File::Spec->catdir($ENV{MDEE_CACHE_DIR} || File::Spec->tmpdir, "mdee-mermaid-$>"));
     -e $dir or mkdir $dir, 0700;
     my @st = lstat $dir or return;
     -d _ && $st[4] == $> or return;

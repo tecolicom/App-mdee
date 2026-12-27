@@ -24,7 +24,8 @@ $put->('bin/docker', qq{#!/bin/sh\n[ "\$1" = image ] && { cat "$dir/image"; exit
 chmod 0755, "$dir/bin/docker" or die;
 my $image = sub { $put->('image', $_[0]); $put->('status', $_[1]) };
 $image->("ok\n", 0);
-delete @ENV{qw(MDEE_ON_DOCKER TMUX KITTY_WINDOW_ID)};
+delete @ENV{qw(MDEE_ON_DOCKER MDEE_CACHE_DIR TMUX KITTY_WINDOW_ID)};
+mkdir $ENV{TMPDIR} = "$dir/tmp" or die;
 @ENV{qw(PATH HOME XDG_CONFIG_HOME TERM HERDR_ENV SECRET GETOPTEX_NO_USER_SETTINGS)}
     = ("$dir/bin:$ENV{PATH}", "$dir/home", "$dir/conf", 'xterm', 1, 'KEY', 'mdee');
 my $run = sub { my($cd, $args) = @_; scalar `cd $dir/$cd && $mdee $args 2>&1 </dev/null` };
@@ -39,6 +40,20 @@ like($out, qr{ --workdir \Q$dir/repo/a\E tecolicom/mdee:\Q$version\E mdee --conf
 like($out, qr/ --env HERDR_ENV /, 'the variables of the terminal');
 unlike($out, qr/SECRET|KEY|TMUX/, '... and no others');
 unlike($out, qr/ --tty /, 'no terminal');
+{
+    my $cache = "$dir/tmp/mdee-docker-$<";
+    my $given = qr{ --volume \Q$cache:$cache\E --env MDEE_CACHE_DIR=\Q$cache\E };
+    like($out, $given, 'the directory of the images, by its path');
+    is((stat $cache)[2] & 0777, 0700, '... only for the user');
+    rmdir $cache or die;
+    like($run->('repo/a', '-nD x.md'), $given, '... shown by dry-run');
+    ok(! -e $cache, '... and not made');
+    SKIP: {
+        symlink "$dir/other", $cache or skip 'no symlink', 1;
+        unlike($run->('repo/a', '-D x.md'), qr/mdee-docker|MDEE_CACHE_DIR/, '... not a symbolic link');
+        unlink $cache;
+    }
+}
 
 SKIP: {
     system("cd $dir/repo && git init -q . 2>/dev/null") == 0 or skip 'no git', 5;

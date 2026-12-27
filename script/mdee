@@ -508,6 +508,7 @@ file_root() {   # the directory, and its git top, by the path given
 }
 run_docker() {
     local image=${docker_image:-tecolicom/mdee:$my_version} home=/run/mdee file root v found
+    local cache=${TMPDIR:-/tmp}
     local -a opt=() cmd=() tmp=(--tmpfs /tmp)
     local -A seen=()
     [[ $output ]] && die "--docker: --output cannot be used: the files are read-only"
@@ -520,6 +521,15 @@ run_docker() {
         [[ $root == *:/tmp ]] && tmp=()
         seen[$root]=1
     done
+    # The images made there, by the path they have here, because the
+    # terminal reads them by their paths (--image-inline=rows).  The
+    # directory is for the containers alone, as a program in a document
+    # can write in it: not the cache of mdee run without docker.
+    cache=${cache%/}/mdee-docker-$(id -u)
+    [[ $dryrun || -e $cache ]] || mkdir -m 700 -- "$cache" 2>/dev/null || :
+    if [[ $cache == /* ]] && [[ $dryrun || ( -d $cache && -O $cache && ! -L $cache ) ]]; then
+        opt+=(--volume "$cache:$cache" --env MDEE_CACHE_DIR="$cache")
+    fi
     # the settings of the user, where HOME is in the container
     [[ -d ${config_file%/*} ]] && opt+=(--volume "$(cd -- "${config_file%/*}" && pwd -P):$home/.config/mdee:ro")
     # what tells the terminal
@@ -1557,7 +1567,9 @@ are not drawn there.
 The container has no network, and sees only the git repository of each
 file (or its directory, when it is not in one) and the settings in
 F<~/.config/mdee>, none of which it can write.  B<--output> cannot be
-used for this reason.
+used for this reason.  The only place it can write is
+F<mdee-docker-I<UID>> of the temporary directory (C<TMPDIR>, or
+F</tmp>), where the images made for the terminal are kept.
 
 The image is not pulled: when it is not on the machine, the command to
 get it is shown.

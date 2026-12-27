@@ -306,7 +306,9 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     The container has no network, and sees only the git repository of each
     file (or its directory, when it is not in one) and the settings in
     `~/.config/mdee`, none of which it can write.  **--output** cannot be
-    used for this reason.
+    used for this reason.  The only place it can write is
+    `mdee-docker-_UID_` of the temporary directory (`TMPDIR`, or
+    `/tmp`), where the images made for the terminal are kept.
 
     The image is not pulled: when it is not on the machine, the command to
     get it is shown.

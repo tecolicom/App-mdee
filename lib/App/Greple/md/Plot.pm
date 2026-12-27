@@ -142,7 +142,7 @@ sub capture {
 }
 
 sub cache_dir {
-    my $dir = File::Spec->catdir(File::Spec->tmpdir, "mdee-plot-$<");
+    my $dir = File::Spec->catdir($ENV{MDEE_CACHE_DIR} || File::Spec->tmpdir, "mdee-plot-$<");
     mkdir $dir, 0700;
     -d $dir && ! -l $dir && -o $dir ? $dir : undef;
 }

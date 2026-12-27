@@ -470,4 +470,14 @@ SKIP: {
     ok(scalar(runs()) > 0, "cleaned up: drawn again");
 }
 
+# MDEE_CACHE_DIR, given by mdee --docker, in place of the temporary directory
+{
+    require App::Greple::md::Mermaid;
+    require App::Greple::md::Plot;
+    mkdir "$dir/cache" or die;
+    local $ENV{MDEE_CACHE_DIR} = "$dir/cache";
+    is(App::Greple::md::Mermaid::cache_dir(), "$dir/cache/mdee-mermaid-$>", 'MDEE_CACHE_DIR: the diagrams');
+    is(App::Greple::md::Plot::cache_dir(), "$dir/cache/mdee-plot-$<", 'MDEE_CACHE_DIR: the graphs');
+}
+
 done_testing;

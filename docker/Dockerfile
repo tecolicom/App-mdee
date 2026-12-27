@@ -38,7 +38,7 @@ FROM debian:trixie-slim
 RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
         perl git ca-certificates python3-venv \
         ncurses-bin libncursesw6 liblua5.4-0 libgmp10 zlib1g libcmark0.30.2 \
-        chromium fonts-ipaexfont-gothic \
+        chromium fonts-ipaexfont-gothic imagemagick \
     && rm -rf /var/lib/apt/lists/*
 RUN python3 -m venv /opt/py \
     && /opt/py/bin/pip install -q --no-cache-dir \
@@ -49,7 +49,7 @@ COPY --from=build /opt/mdee /opt/mdee
 COPY --from=build /usr/lib/locale /usr/lib/locale
 ENV PATH=/opt/mdee/bin:/opt/py/bin:/usr/local/bin:/usr/bin:/bin \
     PERL5LIB=/opt/mdee/lib/perl5 LANG=C.UTF-8 LESSCHARSET=utf-8
-RUN mdee --version && less --version | head -1 && pandoc-embedz --version && pandoc-plot --version
+RUN mdee --version && less --version | head -1 && pandoc-embedz --version && pandoc-plot --version && magick -version
 
 # With no command, print the script which installs mdee --bundle:
 #   docker run --rm tecolicom/mdee | sh

@@ -2,6 +2,18 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_07 2026-12-27T23:38:46Z
+
+    - mdee -D shows large PNG files in herdr, and JPEG and GIF files:
+      the docker image has ImageMagick
+
+    - mdee -D shows the images with --image-inline=rows and file: those
+      made in the container are in mdee-docker-UID of the temporary
+      directory, which is mounted
+
+    - mdee -D shows Mermaid diagrams: the docker image has mmdc, and is
+      larger by 0.5 GB
+
 2.00_06 2026-12-26T18:01:17Z
 
     - A table cell has a space at its right in lattice, the default

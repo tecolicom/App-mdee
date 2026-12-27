@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_06";
+our $VERSION = "2.00_07";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_06
+Version 2.00_07
 
 =head1 SYNOPSIS
 
@@ -317,15 +317,17 @@ shown.  With C<-d>, the stage names are printed to stderr as well.
 =item B<-D>, B<--docker>
 
 Run B<mdee> in a container of B<docker>, which has all it uses in it:
-B<pandoc>, B<pandoc-embedz> and B<pandoc-plot> with the libraries for
-the graphs.  B<docker> and B<mdee> are then enough to look at a document
-with C<embedz> blocks and graphs (see B<--expand>).  Mermaid diagrams
-are not drawn there.
+B<pandoc>, B<pandoc-embedz>, B<pandoc-plot> with the libraries for the
+graphs, and B<mmdc> for Mermaid diagrams.  B<docker> and B<mdee> are
+then enough to look at a document with C<embedz> blocks, graphs (see
+B<--expand>) and diagrams.
 
 The container has no network, and sees only the git repository of each
 file (or its directory, when it is not in one) and the settings in
 F<~/.config/mdee>, none of which it can write.  B<--output> cannot be
-used for this reason.
+used for this reason.  The only place it can write is
+F<mdee-docker-I<UID>> of the temporary directory (C<TMPDIR>, or
+F</tmp>), where the images made for the terminal are kept.
 
 The image is not pulled: when it is not on the machine, the command to
 get it is shown.

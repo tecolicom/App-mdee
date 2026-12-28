@@ -238,6 +238,21 @@ SKIP: {
 	 qr/$PH/, 'a PNG is shown with png alone');
 }
 
+# an SVG, drawn by rsvg-convert (Text::ANSI::Image 0.08)
+SKIP: {
+    skip 'no rsvg-convert, or Text::ANSI::Image without SVG', 3
+	unless Text::ANSI::Image::which('rsvg-convert')
+	and grep { $_ eq 'svg' } @Text::ANSI::Image::TYPES;
+    open my $fh, '>', "$dir/a.svg" or die;
+    print $fh '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="68"><rect width="64" height="68"/></svg>';
+    close $fh;
+    my $md = md('svg.md', "![svg](a.svg)\n");
+    my $cfg = "$base,image_term=80x24:16x34,image_tty=$tty";
+    like(mdee_out("$cfg,image_types=png:svg", $md), qr/$PH/, 'an SVG is shown');
+    like(sent(), qr/\A\e_G/, 'its image is sent');
+    unlike(mdee_out("$cfg,image_types=png:jpeg:gif", $md), qr/$PH/, 'not without svg in image_types');
+}
+
 # the HTML tags of a shown image are in code_info, as the info string
 # of a code fence
 {

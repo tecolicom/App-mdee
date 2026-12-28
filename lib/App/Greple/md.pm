@@ -312,7 +312,7 @@ Available parameters:
                     list and its first definition after an empty
                     line; an item folded in lines is not kept
     image_types     types of images to show, separated by colons:
-                    png, jpeg and gif; the rows of an image are put
+                    png, jpeg, gif and svg; the rows of an image are put
                     below a line which is an image, and its data is
                     sent to the terminal (default: none, no images);
                     the width and height of an HTML <img> are its
@@ -860,7 +860,7 @@ my $config = Getopt::EX::Config->new(
     intact          => '',       # parts kept intact by ansicolumn --intact (table, image)
     keep            => { table => 'head', "heading-with" => 0, "item-with" => 0 },  # what is kept in one pane, per type of block
     note            => { error => "shadow-box", source => "box" },  # border style of the notes, per kind
-    image_types     => '',       # types of images shown, colon separated (png:jpeg:gif)
+    image_types     => '',       # types of images shown, colon separated (png:jpeg:gif:svg)
     image_rows      => 0,        # rows that an image may take (0: those of the terminal but four)
     pane_height     => 0,        # lines of a pane with its border (0: those of the terminal but one)
     image_term      => '',       # size of the terminal, COLSxROWS:WxH (default: of /dev/tty)

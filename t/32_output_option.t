@@ -139,10 +139,10 @@ subtest q(keep option) => sub {
 };
 
 subtest q(image option) => sub {
-    my $out = `$mdee -n --image=png,svg $test_md 2>&1`;
+    my $out = `$mdee -n --image=png,webp $test_md 2>&1`;
     isnt($? >> 8, 0, q(--image with an unknown type fails));
-    like($out, qr/svg/, q(the error names the type));
-    for my $opt ('--image', '--image=png', '--image=png,jpeg,gif', '--no-image') {
+    like($out, qr/webp/, q(the error names the type));
+    for my $opt ('--image', '--image=png', '--image=png,jpeg,gif,svg', '--no-image') {
 	$out = `$mdee -n $opt $test_md 2>&1`;
 	is($? >> 8, 0, qq($opt is accepted));
     }
@@ -153,7 +153,7 @@ subtest q(image option) => sub {
     # the rows would stay without the image
     local $ENV{TERM_PROGRAM} = 'ghostty';
     $out = `$mdee -n --no-pager $test_md 2>&1`;
-    like($out, qr/image_types=png:jpeg:gif:mermaid/, q(images are shown to a pipe));
+    like($out, qr/image_types=png:jpeg:gif:svg:mermaid/, q(images are shown to a pipe));
     my $file = "$empty_config/out";
     system "$mdee -n --no-pager $test_md > $file 2>&1";
     $out = do { open my $fh, '<', $file or die; local $/; <$fh> };
@@ -491,7 +491,8 @@ subtest 'device and output' => sub {
     # rows; nothing goes to the terminal, which is not asked either
     my($lines) = `ansi2pdf -C1 --no-border -L -p a4 --geometry` =~ /^\d+ (\d+)/;
     like($a4, qr/image_types=png:jpeg:gif:mermaid,image_osc=1,image_tty=\/dev\/null,image_term=${w}x${lines}:10x24\b/,
-         '-T a4: images for ansi2pdf');
+         '-T a4: images for ansi2pdf, which does not draw SVG');
+    unlike($run->('-T a4 --image=svg'), qr/image_(?!room)/, '-T a4 --image=svg: no images');
     unlike($run->('-T a4 --no-image'), qr/image_(?!room)/, '-T a4 --no-image: no images');
 
     # one pane goes through nup as well

@@ -43,7 +43,7 @@ Version 2.00\_07
                             item-with=N (lines after a list item)
                             (default: table=head,heading-with=1,item-with=1)
          --cat-v            visualize whitespace via cat-v
-         --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
+         --[no-]image[=#]   image types to show (default: png,jpeg,gif,svg,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
      -w  --width=#          output width (default: terminal width)
          --fold-width=#     fold width (default: pane width - 4 - run-in)
@@ -730,7 +730,7 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
 - **--**\[**no-**\]**image**\[=_TYPES_\]
 
     Show images in the terminal (default: on).  _TYPES_ is a list of
-    the types of image files to show, `png`, `jpeg` and `gif`, and
+    the types of image files to show, `png`, `jpeg`, `gif` and `svg`, and
     `mermaid` for the Mermaid diagrams, separated by commas (default:
     all of them).  **--image=png** shows PNG only, and **--no-image** none.
     They are shown only in the terminals that support them; see
@@ -1176,9 +1176,12 @@ file, if one of its remotes is `github.com/OWNER/REPO`.  The branch is
 ignored.  The README files of CPAN distributions often refer to their
 images this way.
 
-PNG, JPEG and GIF files are shown, those of the types given to
+PNG, JPEG, GIF and SVG files are shown, those of the types given to
 **--image**.  The type is detected from the content, not the file name.  JPEG and GIF are converted to PNG with
 `sips` (macOS) or ImageMagick; without either, they are not shown.
+An SVG is drawn by `rsvg-convert` of librsvg (`brew install librsvg`,
+or `librsvg2-bin` of Debian), and is not shown without it.  Of the
+files it refers to, only those in its own directory and below are read.
 A PNG much larger than the screen is reduced by the same tools, to
 send less data; without them, it is sent as it is.
 A file that is not found is not shown, and its `![text]` is in the
@@ -1248,7 +1251,7 @@ the wrong `TERM_PROGRAM`.  Use `--no-image` in that case.
 
 On paper (`-T`, or `-o` with a PDF file), the images are drawn by
 **ansi2pdf** instead: the rows of an image tell it the file, and
-nothing is sent to the terminal.  PNG and JPEG are drawn; GIF is not.
+nothing is sent to the terminal.  PNG and JPEG are drawn; GIF and SVG are not.
 This requires **ansi2pdf** that knows the rows of an image; an older
 one prints them as characters it has no glyph for.
 
@@ -1274,7 +1277,7 @@ them:
     The path of the file, at the beginning of the first row: short.  The
     file must be there while the text is shown, as the images of a
     Markdown file and the diagrams of Mermaid, which are kept in a cache,
-    are.  A JPEG or a GIF is made PNG in the cache of the diagrams (see
+    are.  A JPEG, a GIF or an SVG is made PNG in the cache of the diagrams (see
     ["Cache and Errors"](#cache-and-errors)), and sent by its path.
 
 - `data`

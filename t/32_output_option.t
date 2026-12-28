@@ -289,12 +289,59 @@ subtest q(image option) => sub {
     like($probe->('::1:1', "HERDR_ENV=1 $l715"), qr/image_inline=data/, q(probe: herdr which takes the images));
     like($probe->('kitty:0.39.1:1:1', "HERDR_ENV=1 $l715"), qr/image_inline=data/, q(probe: herdr by the data, which drops a large file));
     unlike($probe->('::0:0', "HERDR_ENV=1 $l715"), qr/image_types=/, q(probe: herdr without kitty_graphics));
-    # not asked in a terminal of another program, as tmux, nor in one
+    # not asked in a terminal of another program, as screen, nor in one
     # which does not know the sequences: as when it does not answer
-    for my $env ('TMUX=/tmp/tmux-1/default,1,0', 'STY=1.pts-0.host', 'INSIDE_EMACS=29.1,comint',
+    for my $env ('STY=1.pts-0.host', 'INSIDE_EMACS=29.1,comint',
 		  'TERM=linux', 'TERM=dumb') {
 	unlike($probe->('iTerm2:3.7.10:1:1', "$env $l715"), qr/image_types=/, "probe: not asked with $env");
     }
+
+    # In tmux, which is asked in place of the terminal: a stub which
+    # gives the answer in TMUX_ANSWER, and writes the options set
+    mkdir "$empty_config/tmux";
+    open $fh, '>', "$empty_config/tmux/tmux" or die;
+    print $fh <<'END';
+#!/bin/sh
+case $1 in
+    display-message) echo "$TMUX_ANSWER" ;;
+    show-options)    echo "$TMUX_OWN" ;;
+    set-option)      echo "$*" >> "$TMUX_LOG" ;;
+esac
+END
+    close $fh;
+    chmod 0755, "$empty_config/tmux/tmux";
+    my $log = "$empty_config/tmux/log";
+    my $set = sub { open my $in, '<', $log or return ''; local $/; <$in> };
+    my $tmux = sub {
+	my($answer, $env, @opt) = @_;
+	unlink $log;
+	`env -u MDEE_TMUX PATH=$empty_config/tmux:\$PATH TMUX=/x,1,0 TMUX_PANE=%7 TMUX_LOG=$log TMUX_ANSWER='$answer' TERM_PROGRAM=tmux COLUMNS=80 LESS=-R $l715 $env $mdee -p --config image_term=80x24:16x34,image_tty=/dev/null @opt $md 2>&1`;
+    };
+    for my $type ('iTerm2 3.7.11', 'ghostty 1.3.1', 'kitty(0.45.0)') {
+	$out = $tmux->("$type|256,RGB,title|on", '', '-n');
+	like($out, qr/image_types=.*image_tmux=1/, "tmux: $type");
+	unlike($out, qr/image_inline=/, "tmux: $type, not in the text");
+    }
+    unlike($tmux->('iTerm2 3.7.11|256,RGB|on', '', '-n', '--image-inline=data'), qr/image_inline=/, 'tmux: --image-inline has no effect');
+    unlike($tmux->($_->[0], '', '-n'), qr/image_types=/, "tmux: not $_->[1]") for
+	[ 'iTerm2 3.7.2|256,RGB|on',   'iTerm2 before 3.7.3' ],
+	[ 'ghostty 1.3.1|256,title|on', 'without RGB' ],
+	[ 'WezTerm 20240203|RGB|on',   'another terminal' ],
+	[ '|RGB|on',                   'a terminal of no name' ];
+    unlike($tmux->('ghostty 1.3.1|RGB|on', 'TERM_PROGRAM=ghostty TMUX_PANE='), qr/image_types=/, 'tmux: not by the environment');
+    is($set->(), '', 'tmux: allow-passthrough is left when it is on');
+    $tmux->('ghostty 1.3.1|RGB|off', '', '-n');
+    is($set->(), '', 'tmux: ... and by dry-run');
+    $tmux->('ghostty 1.3.1|RGB|off', '');
+    is($set->(), "set-option -p -t %7 allow-passthrough on\nset-option -pu -t %7 allow-passthrough\n",
+       'tmux: allow-passthrough is turned on, and put back');
+    $tmux->('ghostty 1.3.1|RGB|off', 'TMUX_OWN=off');
+    like($set->(), qr/ on\n.* allow-passthrough off\n\z/, 'tmux: ... to that of the pane');
+    # in the container, MDEE_TMUX has the answer
+    my $given = sub { `env TMUX=/x,1,0 MDEE_TMUX='$_[0]' COLUMNS=80 LESS=-R $l715 $mdee -n -p --config image_term=80x24:16x34 $md 2>&1` };
+    like($given->('libghostty::1:0'), qr/image_tmux=1/, 'tmux: MDEE_TMUX');
+    like($given->('iTerm2:3.7.11:1:1'), qr/image_tmux=file/, 'tmux: by the files, read by the terminal');
+    unlike($given->($_), qr/image_types=/, "tmux: MDEE_TMUX=$_, no images") for '', 'libghostty::0:0', 'iTerm2:3.7.2:1:1';
 };
 
 # Test: output width option (-w) and --fold-width

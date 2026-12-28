@@ -337,6 +337,10 @@ Available parameters:
                     less to send after it switches to the alternate
                     screen (LESS_TERMCAP_ti), where kitty and Ghostty
                     do not show those sent before (default: none)
+    image_tmux      1: the data of the images goes through tmux to the
+                    terminal outside, by its passthrough sequence;
+                    file: the paths of the images in place of the
+                    data (default: 0)
     image_inline    file, data or rows: the sequences which send an
                     image are put in its rows, so that a pager sends
                     it whenever it shows them: the path of its file,
@@ -867,6 +871,7 @@ my $config = Getopt::EX::Config->new(
     image_tty       => '',       # where the data of the images goes (default: /dev/tty)
     image_osc       => 0,        # tell the file of each image in its rows, for ansi2pdf
     image_resend    => '',       # file for the sequences which send the images again by their files
+    image_tmux      => 0,        # 1: in tmux, the data of the images goes through it; file: the paths
     image_inline    => '',       # file, data or rows: the images in the text, which send them whenever shown
     image_width     => '90%',    # the most columns of an image: N% of the width, or N
     image_align     => 'center', # where an image is put: left or center
@@ -989,7 +994,7 @@ sub finalize {
                        "colorize!", "nofork!", "fold!", "refill:s", "no-refill" => sub { $config->{refill} = 0 }, "refill_parser=s", "front_matter!", "fold_width=i", "fold_runin=i", "fold_runout=i", "fold_boundary=s",
                        "table!", "table_trim!",
                        "table_width=i", "table_cell=s", "table_wrap_mark=s", "table_cell_mark=s", "rule!", "table_style=s", "table_gap=s",
-                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "pane_height=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "plot_local!", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
+                       "table_runin=i", "table_runout=i", "table_boundary=s", "table_linebreak=s", "intact=s", "keep=s%", "note=s%", "image_types=s", "image_rows=i", "pane_height=i", "image_term=s", "image_tty=s", "image_osc=i", "image_resend=s", "image_inline=s", "image_tmux=s", "image_width=s", "image_align=s", "image_room=i", "plot_image=s", "plot_local!", "mermaid_command=s", "mermaid_theme=s", "mermaid_background=s", "mermaid_scale=f", "diagram_source=s", "image_source=s", "omit=s", "pandoc_table=s",
                        "heading_markup|hm:s", "cjk_friendly!", "tick_open=s", "tick_close=s",
                        "hashed=s%",
                        "colormap|cm=s" => \@opt_cm,
@@ -1289,10 +1294,11 @@ sub image_object {
         tty    => $config->{image_tty} || '/dev/tty',
         osc    => $config->{image_osc},
         $config->{image_resend} ? (resend => $config->{image_resend}) : (),
+        $config->{image_tmux} ? (tmux => $config->{image_tmux}) : (),
         $config->{image_inline} ? (inline => $config->{image_inline}) : (),
         # the files made for them (the slices of rows, and PNGs of
         # others) are kept in the cache of the diagrams
-        $config->{image_inline} ? (cache => scalar App::Greple::md::Mermaid::cache_dir()) : (),
+        $config->{image_inline} || $config->{image_tmux} ? (cache => scalar App::Greple::md::Mermaid::cache_dir()) : (),
     );
 }
 

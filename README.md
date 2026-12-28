@@ -1237,7 +1237,8 @@ the rows, as `mdee -f file.md | LESSUTFCHARDEF=10EEEE:p less -R`
 does.
 - The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
 [herdr](https://herdr.dev) with `kitty_graphics`
-in its configuration, and takes the images.
+in its configuration, and takes the images.  In **tmux**, it is the
+terminal outside (see ["Images in tmux"](#images-in-tmux)).
 - The pager is `less` 632 or later, which supports
 `LESSUTFCHARDEF`.
 
@@ -1319,6 +1320,27 @@ With **--lateral**, `less` sends again all the images of a line on the
 left of the screen whenever it shows the line, as it sends the other
 sequences there.  In herdr, some images of the later pages of a text
 with many images may not be shown then.
+
+## Images in tmux
+
+In **tmux**, the images are sent through it to the terminal outside,
+which is one of those above.  **tmux** tells its name and version, and
+has to know that it takes colors of 24 bits (`RGB` of
+`terminal-features`), which it does by itself for these terminals.
+
+The sequence for this is allowed by `allow-passthrough` of **tmux**,
+which is off by default.  **mdee** turns it on for its pane while it
+runs, and puts it back at the end.
+
+When the terminal reads the files of this machine, it is given their
+paths.  Otherwise, on another machine or in herdr, all the images are
+sent before the text is shown, which takes time with many images.
+
+The images are sent once, whatever **--image-inline** is.  They are
+shown again when the window or the pane is shown again, but not when
+the session is attached from another terminal: run **mdee** again there.
+
+**screen** does not show images.
 
 # MERMAID DIAGRAMS
 

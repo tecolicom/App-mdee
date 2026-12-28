@@ -79,6 +79,11 @@ SKIP: {
     like($out, qr{:\S+:ro .* --workdir \S+/a tecolicom/mdee}, 'in a directory through a link');
 }
 like($run->('repo/a', '-D -- -y.md'), qr/ -D -- -y\.md$/, 'a file name with a dash');
+{
+    local $ENV{TMUX} = '/x,1,0';
+    delete local $ENV{MDEE_TMUX};
+    like($run->('repo/a', '-D x.md'), qr/ --env MDEE_TMUX= /, 'in tmux, what it tells is given: nothing without a terminal');
+}
 like($run->('repo/a', '-D --docker-image=me/x:1 x.md'), qr{ me/x:1 mdee }, '--docker-image');
 like($run->('repo/a', '-nD x.md'), qr/^docker run --rm /, 'dry-run');
 like($run->('repo/a', '-D none.md'), qr/^mdee: none\.md: no such file$/, 'no file');

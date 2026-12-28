@@ -490,6 +490,68 @@ if (( $# == 0 )) && [[ -t 0 ]] && [[ ${theme[0]:-} != '?' ]]; then
     help
 fi
 
+# In tmux, the images go to the terminal outside by the passthrough
+# sequence of tmux.  tmux tells the name and version of that terminal,
+# and whether it takes colors of 24 bits, without which the placeholders
+# lose the id of the image: _tmux=NAME:VERSION:GRAPHICS:FILE, where
+# GRAPHICS is 1 when the terminal takes images, and FILE when it reads a
+# file of this machine by its path, or empty when none are shown.
+# MDEE_TMUX gives it in the container (--docker), where tmux cannot be
+# asked, and for tests.
+# allow-passthrough, off by default, is turned on for this pane, and put
+# back at the end by the EXIT trap.
+_tmux= _tmux_back=()
+tmux_restore() { (( ${#_tmux_back[@]} )) && tmux "${_tmux_back[@]}" 2>/dev/null; _tmux_back=(); }
+tmux_probe() {
+    [[ -v MDEE_TMUX ]] && { _tmux=$MDEE_TMUX; return; }
+    local info type feature pass graphics=1 file=0 pane=${TMUX_PANE:-} own r= st tmp
+    [[ $pane ]] || return 0
+    info=$(tmux display-message -p -t "$pane" \
+        '#{client_termtype}|#{client_termfeatures}|#{allow-passthrough}' 2>/dev/null) || return 0
+    IFS='|' read -r type feature pass <<< "$info"
+    [[ ,$feature, == *,RGB,* ]] || return 0
+    # NAME VERSION or NAME(VERSION); libghostty is herdr, or another
+    # program made with it
+    [[ $type =~ ^([^[:space:]\(]+)([[:space:]\(]+v?([^[:space:]\(\):]+))? ]] || return 0
+    local name=${BASH_REMATCH[1]} version=${BASH_REMATCH[3]}
+    case ${name,,} in iterm2|ghostty|kitty|libghostty) ;; *) return 0 ;; esac
+    # nothing is told by a tmux before 3.3, which has no such option
+    # and lets the sequence go
+    if [[ $pass == off || $pass == 0 ]]; then
+        [[ ${dryrun:-} ]] || {
+            own=$(tmux show-options -pqv -t "$pane" allow-passthrough 2>/dev/null)
+            tmux set-option -p -t "$pane" allow-passthrough on 2>/dev/null || return 0
+            if [[ $own ]]; then _tmux_back=(set-option -p -t "$pane" allow-passthrough "$own")
+            else                _tmux_back=(set-option -pu -t "$pane" allow-passthrough)
+            fi
+            trap tmux_restore EXIT
+        }
+    fi
+    # herdr takes images only with kitty_graphics
+    [[ ${name,,} != libghostty ]] || graphics=0
+    # Ask the terminal, through tmux, whether it takes images, and reads
+    # a file by its path (a PNG of a pixel made for it, as iTerm2 reads
+    # nothing else), which it
+    # does not on another machine: the data of many images takes long to
+    # go through tmux, and nothing is shown until all has gone.
+    if [[ ! ${dryrun:-} ]] && st=$(stty -g 2>/dev/null </dev/tty) \
+        && tmp=$(mktemp "${TMPDIR:-/tmp}/tty-graphics-protocol-XXXXXXXX"); then
+        base64 -d > "$tmp" <<< iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGAAAAAEAAH2FzhVAAAAAElFTkSuQmCC
+        stty -echo </dev/tty
+        printf '\ePtmux;\e\e_Gi=%d,s=1,v=1,a=q,t=%s,f=%d;%s\e\e\\\e\\' \
+            31 d 24 AAAA 32 f 100 "$(printf %s "$tmp" | base64 | tr -d '\n')" >/dev/tty
+        # each reply ends with ESC and a backslash
+        if IFS= read -rs -t 1 -d '\' r </dev/tty; then
+            if [[ $r == *"_Gi=31;OK"* ]]; then graphics=1; else graphics=0; fi
+            IFS= read -rs -t 1 -d '\' r </dev/tty || :
+            [[ $r == *"_Gi=32;OK"* ]] && file=1
+        fi
+        stty "$st" </dev/tty
+        rm -f -- "$tmp"
+    fi
+    _tmux=$name:$version:$graphics:$file
+}
+
 # --docker (-D): run mdee in the container of its image, which has
 # pandoc, pandoc-embedz and pandoc-plot in it.  The files are seen by
 # the paths they have here, read-only: the git repository of each, or its
@@ -545,6 +607,11 @@ run_docker() {
         [[ ${!v:-} =~ ^([^[:space:]]*/)?less([[:space:]].*)?$ ]] \
             && opt+=(--env "$v=less${BASH_REMATCH[2]}")
     done
+    # tmux is asked here, not there
+    if [[ ${TMUX:-} ]]; then
+        [[ -v image && -t 1 ]] && tmux_probe
+        opt+=(--env MDEE_TMUX="$_tmux")
+    fi
     if [[ -t 0 && -t 1 ]]; then opt+=(--interactive --tty)
     elif [[ ! -t 0 ]]; then     opt+=(--interactive)
     fi
@@ -560,7 +627,10 @@ run_docker() {
         [[ ${found,,} == *"no such image"* ]] && die "no image; to get it: docker pull $image"
         die "--docker: ${found##*$'\n'}"
     fi
-    exec "${cmd[@]}"
+    # allow-passthrough of tmux is put back after it
+    (( ${#_tmux_back[@]} )) || exec "${cmd[@]}"
+    found=0; "${cmd[@]}" || found=$?
+    exit $found
 }
 # A bundled mdee has nothing else to run it with
 [[ ( $docker || $_bundled ) && ! ${MDEE_ON_DOCKER:-} ]] && run_docker "$@"
@@ -1100,6 +1170,14 @@ pass_nup+=("--runin=$runin" "--runout=$runout" "--boundary=$boundary")
 # --no-image is the way out then.  A terminal which takes the images
 # may not draw the placeholders, so the name decides, not the images.
 image_terminal() {
+    if [[ ${TMUX:-} ]]; then
+        local name version graphics file
+        tmux_probe
+        IFS=: read -r name version graphics file <<< "$_tmux"
+        [[ $graphics == 1 ]] || return 1
+        [[ ${name,,} != iterm2 ]] || version_ge "$version" 3.7.3
+        return
+    fi
     image_probe
     case ${_probe_name,,} in
         iterm2)        [[ $_probe_graphics == 1 ]] && version_ge "$_probe_version" 3.7.3; return ;;
@@ -1119,7 +1197,8 @@ image_terminal() {
 # Only the terminal which is the output is asked, not one in front of a
 # pipe, where the program at the other end, as less, may read the
 # replies as keys.  Nothing is known when it does not answer.
-# Nor is one of another program, as tmux, screen or Emacs, which may
+# tmux is asked by tmux_probe instead.
+# Nor is one of another program, as screen or Emacs, which may
 # take the queries for its own, or one which does not know them, as
 # the console of Linux, which may show them as text.
 # MDEE_PROBE gives the answer, as NAME:VERSION:GRAPHICS:FILE, for tests.
@@ -1127,7 +1206,7 @@ _probe_name= _probe_version= _probe_graphics= _probe_file= _probed=
 image_probe() {
     [[ $_probed ]] && return 0
     _probed=1
-    [[ ${TMUX:-}${STY:-}${INSIDE_EMACS:-} ]] && return 0
+    [[ ${STY:-}${INSIDE_EMACS:-} ]] && return 0
     case ${TERM:-} in linux|dumb|"") return 0 ;; esac
     local r
     if [[ -v MDEE_PROBE ]]; then
@@ -1237,7 +1316,14 @@ if [[ $_image_types && ! $output && ! $_paper && ! ${cat_v:-} ]] \
         [[ $_probe_file == 1 && ! ${HERDR_ENV:-} ]] && image_inline=file || image_inline=data
     fi
     [[ $image_inline == none ]] && image_inline=
-    if [[ $image_inline ]] && image_pagers 715; then
+    if [[ ${TMUX:-} ]]; then
+        # tmux shows all on one screen of the terminal, so the images
+        # sent once are seen in less as well, which does not pass on
+        # those in the text in the form for tmux
+        image_inline=
+        # NAME:VERSION:GRAPHICS:FILE, with GRAPHICS 1 here
+        case $_tmux in *:1:1) _image_params+=("image_tmux=file") ;; *) _image_params+=("image_tmux=1") ;; esac
+    elif [[ $image_inline ]] && image_pagers 715; then
         # the images are in the text (--image-inline), which less
         # passes on with "_*" in LESSANSIOSCCHARS (less 715), so that
         # they are sent whenever they are shown: on the alternate
@@ -2586,7 +2672,8 @@ does.
 
 =item * The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
 L<herdr|https://herdr.dev> with C<kitty_graphics>
-in its configuration, and takes the images.
+in its configuration, and takes the images.  In B<tmux>, it is the
+terminal outside (see L</Images in tmux>).
 
 =item * The pager is C<less> 632 or later, which supports
 C<LESSUTFCHARDEF>.
@@ -2675,6 +2762,27 @@ With B<--lateral>, C<less> sends again all the images of a line on the
 left of the screen whenever it shows the line, as it sends the other
 sequences there.  In herdr, some images of the later pages of a text
 with many images may not be shown then.
+
+=head2 Images in tmux
+
+In B<tmux>, the images are sent through it to the terminal outside,
+which is one of those above.  B<tmux> tells its name and version, and
+has to know that it takes colors of 24 bits (C<RGB> of
+C<terminal-features>), which it does by itself for these terminals.
+
+The sequence for this is allowed by C<allow-passthrough> of B<tmux>,
+which is off by default.  B<mdee> turns it on for its pane while it
+runs, and puts it back at the end.
+
+When the terminal reads the files of this machine, it is given their
+paths.  Otherwise, on another machine or in herdr, all the images are
+sent before the text is shown, which takes time with many images.
+
+The images are sent once, whatever B<--image-inline> is.  They are
+shown again when the window or the pane is shown again, but not when
+the session is attached from another terminal: run B<mdee> again there.
+
+B<screen> does not show images.
 
 =head1 MERMAID DIAGRAMS
 

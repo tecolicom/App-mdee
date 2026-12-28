@@ -532,11 +532,18 @@ run_docker() {
     fi
     # the settings of the user, where HOME is in the container
     [[ -d ${config_file%/*} ]] && opt+=(--volume "$(cd -- "${config_file%/*}" && pwd -P):$home/.config/mdee:ro")
-    # what tells the terminal
+    # what tells the terminal, and the settings of less
     for v in TERM COLORTERM TERM_PROGRAM TERM_PROGRAM_VERSION TERM_LUMINANCE TERM_BGCOLOR \
              HERDR_ENV TMUX STY INSIDE_EMACS KITTY_WINDOW_ID ALACRITTY_WINDOW_ID \
-             KONSOLE_VERSION WT_SESSION VTE_VERSION TERM_CELLSIZE GETOPTEX_NO_USER_SETTINGS; do
+             KONSOLE_VERSION WT_SESSION VTE_VERSION TERM_CELLSIZE GETOPTEX_NO_USER_SETTINGS \
+             LESS LESSKEY_CONTENT NUP_LESSKEY; do
         [[ -v $v ]] && opt+=(--env "$v")
+    done
+    # the pager, when it is less, by its name: another command, or the
+    # path of this one, may not be there
+    for v in PAGER NUP_PAGER NUP_PAGE_PAGER; do
+        [[ ${!v:-} =~ ^([^[:space:]]*/)?less([[:space:]].*)?$ ]] \
+            && opt+=(--env "$v=less${BASH_REMATCH[2]}")
     done
     if [[ -t 0 && -t 1 ]]; then opt+=(--interactive --tty)
     elif [[ ! -t 0 ]]; then     opt+=(--interactive)
@@ -1574,6 +1581,11 @@ F<~/.config/mdee>, none of which it can write.  B<--output> cannot be
 used for this reason.  The only place it can write is
 F<mdee-docker-I<UID>> of the temporary directory (C<TMPDIR>, or
 F</tmp>), where the images made for the terminal are kept.
+
+The settings of B<less> are taken there: C<LESS>, C<LESSKEY_CONTENT>
+and C<NUP_LESSKEY>, and C<PAGER>, C<NUP_PAGER> and C<NUP_PAGE_PAGER>
+when the command is C<less>.  Another pager is not used, as it may not
+be in the image.
 
 The image is not pulled: when it is not on the machine, the command to
 get it is shown.

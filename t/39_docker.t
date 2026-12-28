@@ -41,6 +41,15 @@ like($out, qr/ --env HERDR_ENV /, 'the variables of the terminal');
 unlike($out, qr/SECRET|KEY|TMUX/, '... and no others');
 unlike($out, qr/ --tty /, 'no terminal');
 {
+    local @ENV{qw(LESS NUP_LESSKEY PAGER NUP_PAGER NUP_PAGE_PAGER LESSOPEN)}
+        = ('-R', '', 'nup -A', '/x/bin/less --file-size', 'less', '|/x/lesspipe %s');
+    delete local $ENV{LESSKEY_CONTENT};
+    $out = $run->('repo/a', '-D x.md');
+    like($out, qr/ --env LESS --env NUP_LESSKEY /, 'the settings of less');
+    like($out, qr/ --env NUP_PAGER=less --file-size --env NUP_PAGE_PAGER=less /, 'the pager which is less, by its name');
+    unlike($out, qr/ PAGER=|LESSOPEN|LESSKEY_CONTENT/, '... not another one, nor LESSOPEN');
+}
+{
     my $cache = "$dir/tmp/mdee-docker-$<";
     my $given = qr{ --volume \Q$cache:$cache\E --env MDEE_CACHE_DIR=\Q$cache\E };
     like($out, $given, 'the directory of the images, by its path');

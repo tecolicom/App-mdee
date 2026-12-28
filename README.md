@@ -310,6 +310,11 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     `mdee-docker-_UID_` of the temporary directory (`TMPDIR`, or
     `/tmp`), where the images made for the terminal are kept.
 
+    The settings of **less** are taken there: `LESS`, `LESSKEY_CONTENT`
+    and `NUP_LESSKEY`, and `PAGER`, `NUP_PAGER` and `NUP_PAGE_PAGER`
+    when the command is `less`.  Another pager is not used, as it may not
+    be in the image.
+
     The image is not pulled: when it is not on the machine, the command to
     get it is shown.
 

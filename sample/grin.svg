@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="200" viewBox="0 0 720 200">
+  <title>しっぽの先から消えていくチェシャねこ</title>
+  <defs>
+    <linearGradient id="night" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2b2350"/>
+      <stop offset="1" stop-color="#6a4c93"/>
+    </linearGradient>
+    <g id="tail">
+      <path d="M118 136 C158 142 166 104 146 88 C134 78 122 92 132 100" fill="none" stroke="#e07a9b" stroke-width="13" stroke-linecap="round"/>
+      <path d="M118 136 C158 142 166 104 146 88 C134 78 122 92 132 100" fill="none" stroke="#8e3b63" stroke-width="13" stroke-dasharray="6 13" stroke-dashoffset="-22"/>
+    </g>
+    <g id="body">
+      <ellipse cx="92" cy="130" rx="42" ry="25" fill="#e07a9b"/>
+      <path d="M90 106 q7 12 2 24 M106 108 q7 12 2 24 M121 114 q5 9 1 18" fill="none" stroke="#8e3b63" stroke-width="6" stroke-linecap="round"/>
+      <ellipse cx="62" cy="151" rx="13" ry="7" fill="#f2a3bb"/>
+      <ellipse cx="112" cy="152" rx="13" ry="7" fill="#f2a3bb"/>
+    </g>
+    <g id="head">
+      <path d="M30 78 L30 40 L54 56 Z M94 78 L94 40 L70 56 Z" fill="#e07a9b" stroke="#e07a9b" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M36 62 L36 50 L45 57 Z M88 62 L88 50 L79 57 Z" fill="#8e3b63"/>
+      <ellipse cx="62" cy="88" rx="41" ry="35" fill="#e07a9b"/>
+      <path d="M62 55 v11 M51 57 l3 9 M73 57 l-3 9" stroke="#8e3b63" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="46" cy="81" r="9" fill="#fff3b0"/>
+      <circle cx="78" cy="81" r="9" fill="#fff3b0"/>
+      <ellipse cx="46" cy="81" rx="2.5" ry="7" fill="#2b2350"/>
+      <ellipse cx="78" cy="81" rx="2.5" ry="7" fill="#2b2350"/>
+      <path d="M58 90 h8 l-4 5 Z" fill="#8e3b63"/>
+    </g>
+    <g id="grin">
+      <path d="M32 94 Q62 110 92 94 Q84 120 62 120 Q40 120 32 94 Z" fill="#ffffff" stroke="#8e3b63" stroke-width="2.5" stroke-linejoin="round"/>
+      <path d="M42 99 V112 M52 101 V118 M62 102 V120 M72 101 V118 M82 99 V112" stroke="#8e3b63" stroke-width="1.5"/>
+    </g>
+  </defs>
+  <rect width="720" height="200" rx="14" fill="url(#night)"/>
+  <circle cx="676" cy="38" r="17" fill="#fff3b0"/>
+  <path d="M0 164 C120 152 240 172 360 162 S600 154 720 166" fill="none" stroke="#4a3426" stroke-width="13"/>
+  <g transform="translate(5 5)">
+    <use href="#tail"/><use href="#body"/><use href="#head"/><use href="#grin"/>
+  </g>
+  <g transform="translate(185 5)">
+    <use href="#tail" opacity=".12"/><use href="#body" opacity=".6"/><use href="#head"/><use href="#grin"/>
+  </g>
+  <g transform="translate(365 5)">
+    <use href="#body" opacity=".12"/><use href="#head" opacity=".5"/><use href="#grin"/>
+  </g>
+  <g transform="translate(545 5)">
+    <use href="#grin"/>
+  </g>
+</svg>

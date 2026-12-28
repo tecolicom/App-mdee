@@ -2,6 +2,14 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_08 2026-12-28T02:59:21Z
+
+    - SVG files are shown as the other images (svg in the default of
+      --image), when rsvg-convert of librsvg is installed; the docker
+      image has it.  They are not shown on paper (-T), as GIF files
+
+    - Text::ANSI::Image 0.08 is required
+
 2.00_07 2026-12-27T23:38:46Z
 
     - mdee -D shows large PNG files in herdr, and JPEG and GIF files:

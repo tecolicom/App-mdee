@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_07";
+our $VERSION = "2.00_08";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_07
+Version 2.00_08
 
 =head1 SYNOPSIS
 
@@ -53,7 +53,7 @@ Version 2.00_07
                             item-with=N (lines after a list item)
                             (default: table=head,heading-with=1,item-with=1)
          --cat-v            visualize whitespace via cat-v
-         --[no-]image[=#]   image types to show (default: png,jpeg,gif,mermaid)
+         --[no-]image[=#]   image types to show (default: png,jpeg,gif,svg,mermaid)
          --image-inline=#   images in the text: file, data, rows or none
      -w  --width=#          output width (default: terminal width)
          --fold-width=#     fold width (default: pane width - 4 - run-in)
@@ -789,7 +789,7 @@ visualization is disabled by default.
 =item B<-->[B<no->]B<image>[=I<TYPES>]
 
 Show images in the terminal (default: on).  I<TYPES> is a list of
-the types of image files to show, C<png>, C<jpeg> and C<gif>, and
+the types of image files to show, C<png>, C<jpeg>, C<gif> and C<svg>, and
 C<mermaid> for the Mermaid diagrams, separated by commas (default:
 all of them).  B<--image=png> shows PNG only, and B<--no-image> none.
 They are shown only in the terminals that support them; see
@@ -1269,9 +1269,12 @@ file, if one of its remotes is C<github.com/OWNER/REPO>.  The branch is
 ignored.  The README files of CPAN distributions often refer to their
 images this way.
 
-PNG, JPEG and GIF files are shown, those of the types given to
+PNG, JPEG, GIF and SVG files are shown, those of the types given to
 B<--image>.  The type is detected from the content, not the file name.  JPEG and GIF are converted to PNG with
 C<sips> (macOS) or ImageMagick; without either, they are not shown.
+An SVG is drawn by C<rsvg-convert> of librsvg (C<brew install librsvg>,
+or C<librsvg2-bin> of Debian), and is not shown without it.  Of the
+files it refers to, only those in its own directory and below are read.
 A PNG much larger than the screen is reduced by the same tools, to
 send less data; without them, it is sent as it is.
 A file that is not found is not shown, and its C<![text]> is in the
@@ -1347,7 +1350,7 @@ the wrong C<TERM_PROGRAM>.  Use C<--no-image> in that case.
 
 On paper (C<-T>, or C<-o> with a PDF file), the images are drawn by
 B<ansi2pdf> instead: the rows of an image tell it the file, and
-nothing is sent to the terminal.  PNG and JPEG are drawn; GIF is not.
+nothing is sent to the terminal.  PNG and JPEG are drawn; GIF and SVG are not.
 This requires B<ansi2pdf> that knows the rows of an image; an older
 one prints them as characters it has no glyph for.
 
@@ -1375,7 +1378,7 @@ them:
 The path of the file, at the beginning of the first row: short.  The
 file must be there while the text is shown, as the images of a
 Markdown file and the diagrams of Mermaid, which are kept in a cache,
-are.  A JPEG or a GIF is made PNG in the cache of the diagrams (see
+are.  A JPEG, a GIF or an SVG is made PNG in the cache of the diagrams (see
 L</Cache and Errors>), and sent by its path.
 
 =item C<data>

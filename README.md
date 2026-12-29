@@ -1115,7 +1115,8 @@ bold text, etc.).
 - **--\[no-\]pager**\[=_COMMAND_\]
 
     Set the pager command.  Use `--pager=less` to specify a pager,
-    or `--no-pager` to disable paging.
+    or `--no-pager` to disable paging.  The command given is also used
+    for a single pane and with `--style=pager`, in place of `PAGER`.
 
 - **-T** _DEVICE_, **--device**=_DEVICE_
 

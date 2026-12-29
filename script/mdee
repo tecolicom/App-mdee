@@ -1141,7 +1141,8 @@ run_column() {
     invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${_inset[@]+"${_inset[@]}"} ${intact_opts[@]+"${intact_opts[@]}"} --
 }
 run_cat_v()  { invoke cat-v --nl=0; }
-run_pager()  { invoke ${PAGER:-less}; }
+# --pager=COMMAND, or else PAGER
+run_pager()  { invoke ${pager:-${PAGER:-less}}; }
 
 # Set defaults for less environment (-X is added below for images)
 export LESS="${LESS:--R}"
@@ -1262,10 +1263,10 @@ image_pagers() {
                 [[ ${NUP_PAGE_PAGER:-} ]] && p+=("$NUP_PAGE_PAGER")
             fi
             # a single pane goes to the pager of mdee
-            p+=("${PAGER:-less}")
+            p+=("${pager:-${PAGER:-less}}")
         fi
     elif [[ $style == pager ]]; then
-        p+=("${PAGER:-less}")
+        p+=("${pager:-${PAGER:-less}}")
     fi
     local c
     for c in "${p[@]}"; do
@@ -2544,7 +2545,8 @@ and C<FILE> theme keys (see C<--config>).
 =item B<--[no-]pager>[=I<COMMAND>]
 
 Set the pager command.  Use C<--pager=less> to specify a pager,
-or C<--no-pager> to disable paging.
+or C<--no-pager> to disable paging.  The command given is also used
+for a single pane and with C<--style=pager>, in place of C<PAGER>.
 
 =item B<-T> I<DEVICE>, B<--device>=I<DEVICE>
 

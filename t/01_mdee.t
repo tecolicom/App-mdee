@@ -774,6 +774,14 @@ subtest 'pager option' => sub {
     is($stages->($_), 'run_greple run_column', "one pane: $_") for '--no-pager', '--pager';
     is($stages->('--no-pager --pager=less'), 'run_greple run_column run_pager',
        'one pane: the last option is taken');
+
+    # the command given is used there, and with -p
+    local $ENV{PAGER} = 'less -M';
+    for my $style ('-C1', '-p') {
+        my $last = sub { (split /\n/, `$mdee -n $style @_ $test_md 2>&1`)[-1] };
+        like($last->(), qr/\| less -M$/, "$style: PAGER");
+        like($last->(q(--pager='more -s')), qr/\| more -s$/, "$style: --pager=COMMAND");
+    }
 };
 
 # A file name after -- is a file to greple too, not an option: a name

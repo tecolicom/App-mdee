@@ -767,6 +767,13 @@ subtest 'pager option' => sub {
     like($nup->('--no-pager'), qr/ --no-pager /, '--no-pager');
     like($nup->('--pager'), qr/ --no-pager /, '--pager without a value');
     unlike($nup->(), qr/pager/, 'no option');
+
+    # a single pane goes to the pager of mdee, not of nup
+    my $stages = sub { `$mdee -dn -C1 @_ $test_md 2>&1` =~ /stages: (.*)/ ? $1 : '' };
+    is($stages->(), 'run_greple run_column run_pager', 'one pane: pager');
+    is($stages->($_), 'run_greple run_column', "one pane: $_") for '--no-pager', '--pager';
+    is($stages->('--no-pager --pager=less'), 'run_greple run_column run_pager',
+       'one pane: the last option is taken');
 };
 
 # A file name after -- is a file to greple too, not an option: a name

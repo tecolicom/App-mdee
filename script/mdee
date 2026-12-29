@@ -331,8 +331,11 @@ version() {
     exit 0
 }
 
+_no_pager=
 pager() {
-    [[ ${pager:-} ]] && pass_nup+=("--pager=$pager") || pass_nup+=("--no-pager")
+    if [[ ${pager:-} ]]; then _no_pager=;  pass_nup+=("--pager=$pager")
+    else                      _no_pager=1; pass_nup+=("--no-pager")
+    fi
 }
 
 # This script with getoptlong.sh inserted after its first line, as dozo
@@ -1373,7 +1376,8 @@ declare -a stages=(run_greple)
 if [[ $nup ]]; then
     # a single pane goes to the pager (see _single above)
     if [[ $_single ]]; then
-        stages+=(run_column run_pager)
+        stages+=(run_column)
+        [[ $_no_pager ]] || stages+=(run_pager)
     else
         stages+=(run_nup)
     fi

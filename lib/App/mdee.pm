@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_09";
+our $VERSION = "2.00_10";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_09
+Version 2.00_10
 
 =head1 SYNOPSIS
 
@@ -77,7 +77,7 @@ Version 2.00_09
      -S  --pane-width=#     pane width (default: 85)
     --bs --border-style=#   border style
          --[no-]page-number page number on border (default: on)
-         --[no-]filename    file name label (default: on)
+         --[no-]filename    name (=path: path) of each file (default: on)
          --[no-]pager[=#]   pager command
      -T  --device=#         output device: tty, pdf, or a paper for PDF
                             (e.g., a4, a4p, a3l)
@@ -333,6 +333,11 @@ The settings of B<less> are taken there: C<LESS>, C<LESSKEY_CONTENT>
 and C<NUP_LESSKEY>, and C<PAGER>, C<NUP_PAGER> and C<NUP_PAGE_PAGER>
 when the command is C<less>.  Another pager is not used, as it may not
 be in the image.
+
+The terminal in a container does not tell the pixels of its cells, so
+that they are given to it as C<TERM_SCREEN_CELL> (see
+L<Text::ANSI::Image>), for images to be drawn as finely as without
+B<--docker>.
 
 The image is not pulled: when it is not on the machine, the command to
 get it is shown.
@@ -1105,7 +1110,7 @@ All controllable fields are enabled by default.
 =item B<-V>, B<--parallel>
 
 Show two or more files side by side, one pane per file, instead of
-one after another.  The screen shows as many files as fit, as many
+one after another, each in pages of its own from a new row.  The screen shows as many files as fit, as many
 as the pages of a single file, but not more than there are, and the
 rest continue below; C<--pane> gives the number.  Ignored with a
 single file.
@@ -1128,6 +1133,9 @@ turned off: the pages go to the pager as without it, unless C<--nup>
 is given.  It is ignored with C<-o>, which writes the pages as without
 it.  It cannot be used with C<--width>, and nup refuses it with rows
 (C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
+With two or more files, each has a row of its own, below that of the
+file before it: C<j> and C<k>, the down and up arrows and others move to
+the next and the previous file (App::nup later than 2.06).
 With C<--parallel>, the files go on to the right in the same way,
 each file a column scrolled up and down as usual; see C<--parallel>.
 C<default[lateral]=1> in the configuration file makes it the default;
@@ -1184,16 +1192,27 @@ boxes a space apart (see L<ansicolumn(1)|App::ansicolumn>).
 
 =item B<-->[B<no->]B<page-number>
 
-Show page number on the bottom border of each column.  Enabled by
+Show page number on the border of each column: with App::nup later
+than 2.06, at the right of the top line, or in the middle of the bottom
+line for a border style without the top one, as C<frame:bc>.  Enabled by
 default.  Use C<--no-page-number> to disable.
 
-=item B<-->[B<no->]B<filename>
+=item B<-->[B<no->]B<filename>[=B<name>|B<path>]
 
-Show the file name label at the top of each file.  Enabled by
-default.  Use C<--no-filename> to hide it, for example when files are
-shown side by side with C<--parallel> and the panes should start with
-the text.  The label format and color are set by the C<FILE_FORMAT>
-and C<FILE> theme keys (see C<--config>).
+Show the name of each file when there is more than one: at the left of
+the top line of the border, once for a page, or on each pane with
+C<--parallel> and C<--lateral>.  Without a top line (a single column, a
+border style as C<frame:bc>, or the styles without nup), it is a label
+at the top of the text, whose format and color are set by the
+C<FILE_FORMAT> and C<FILE> theme keys (see C<--config>).
+
+On the border, unless the files are side by side, the name has a
+triangle on each side, as C<▴ file ▿>, filled when there is a page or a
+file above or below; see L<nup(1)|App::nup>.
+
+It is the name without the directories; C<--filename=path> shows the
+path as it is given.  Enabled by default.  Use C<--no-filename> to hide
+it.
 
 =back
 

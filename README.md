@@ -1097,6 +1097,9 @@ bold text, etc.).
     without this option; unlike the option, it does not draw the border when
     only one column fits.
 
+    A number at the end is the gap between the columns: `box:1` draws the
+    boxes a space apart (see [ansicolumn(1)](https://metacpan.org/pod/App%3A%3Aansicolumn)).
+
 - **--**\[**no-**\]**page-number**
 
     Show page number on the bottom border of each column.  Enabled by

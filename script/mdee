@@ -2523,6 +2523,9 @@ C<default[border_style]> in the configuration file gives the style used
 without this option; unlike the option, it does not draw the border when
 only one column fits.
 
+A number at the end is the gap between the columns: C<box:1> draws the
+boxes a space apart (see L<ansicolumn(1)|App::ansicolumn>).
+
 =item B<-->[B<no->]B<page-number>
 
 Show page number on the bottom border of each column.  Enabled by

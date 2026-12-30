@@ -44,12 +44,15 @@ RUN PUPPETEER_SKIP_DOWNLOAD=1 npm install -g --silent --prefix /opt/node @mermai
 RUN printf '#!/bin/sh\nexec chromium --no-sandbox "$@"\n' > /opt/node/bin/chromium-nosandbox \
     && chmod 755 /opt/node/bin/chromium-nosandbox
 
+# ncurses-term has Ghostty only by the name ghostty, not by that of its TERM
 FROM debian:trixie-slim
 RUN apt-get update -qq && apt-get -o Acquire::Retries=5 install -y -qq --no-install-recommends \
         perl git ca-certificates python3-venv \
         ncurses-bin libncursesw6 liblua5.4-0 libgmp10 zlib1g libcmark0.30.2 \
+        ncurses-term kitty-terminfo \
         chromium fonts-ipaexfont-gothic imagemagick librsvg2-bin nodejs \
-    && rm -rf /var/lib/apt/lists/*
+    && rm -rf /var/lib/apt/lists/* \
+    && ln -s ../g/ghostty /usr/share/terminfo/x/xterm-ghostty
 RUN python3 -m venv /opt/py \
     && /opt/py/bin/pip install -q --no-cache-dir \
         setuptools 'pandoc-embedz[all]==1.1.0' \

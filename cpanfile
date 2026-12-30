@@ -8,12 +8,12 @@ requires 'URI::Escape';
 
 requires 'App::ansiecho';
 requires 'App::ansifold', '1.38';
-requires 'App::ansicolumn', '2.01';
+requires 'App::ansicolumn', '2.02';
 requires 'Term::ANSIColor::Concise', '3.03';
 
-requires 'App::nup', '2.05';
+requires 'App::nup', '2.06';
 requires 'Text::ANSI::Highlight', '0.04';
-requires 'Text::ANSI::Image', '0.08';
+requires 'Text::ANSI::Image', '0.09';
 requires 'Getopt::Long::Bash', '2.0.0';
 
 requires 'App::Greple', '10.05';

@@ -47,11 +47,11 @@
          "requires" : {
             "App::Greple" : "10.05",
             "App::Greple::tee" : "1.05",
-            "App::ansicolumn" : "2.01",
+            "App::ansicolumn" : "2.02",
             "App::ansiecho" : "0",
             "App::ansifold" : "1.38",
             "App::cat::v" : "0",
-            "App::nup" : "2.05",
+            "App::nup" : "2.06",
             "Command::Run" : "1.06",
             "File::Share" : "0",
             "Getopt::EX" : "4.00",
@@ -63,7 +63,7 @@
             "Text::ANSI::Fold" : "2.46",
             "Text::ANSI::Fold::Util" : "0",
             "Text::ANSI::Highlight" : "0.04",
-            "Text::ANSI::Image" : "0.08",
+            "Text::ANSI::Image" : "0.09",
             "Text::VisualWidth::PP" : "0.09",
             "URI::Escape" : "0",
             "perl" : "5.026"
@@ -87,7 +87,7 @@
          "web" : "https://github.com/tecolicom/App-mdee"
       }
    },
-   "version" : "2.00_08",
+   "version" : "2.00_09",
    "x_contributors" : [
       "AIKAWA Shigechika <shige@aikawa.jp>",
       "Kazumasa Utashiro <kaz@utashiro.com>",

@@ -2,6 +2,29 @@ Revision history for Perl extension App-mdee
 
 {{$NEXT}}
 
+2.00_09 2026-12-30T04:41:36Z
+
+    - Images are shown in tmux, when the terminal outside takes them:
+      they are sent through tmux, by their paths when the terminal reads
+      the files of this machine.  allow-passthrough of tmux is turned on
+      for the pane while mdee runs, and put back at the end
+
+    - mdee -D gives the settings of less (LESS, NUP_PAGER and others) to
+      the container
+
+    - --no-pager does not start the pager for a single pane, and the
+      command of --pager is used for a single pane and with -p
+
+    - --bs box:1 puts a space between the columns (App::ansicolumn 2.02),
+      and the columns are as wide with --lateral as without it
+      (App::nup 2.06)
+
+    - less does not end at once when the text fits on the screen, the
+      default pager of App::nup 2.06 being without -F
+
+    - App::ansicolumn 2.02, App::nup 2.06 and Text::ANSI::Image 0.09 are
+      required
+
 2.00_08 2026-12-28T02:59:21Z
 
     - SVG files are shown as the other images (svg in the default of

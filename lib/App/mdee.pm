@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_08";
+our $VERSION = "2.00_09";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_08
+Version 2.00_09
 
 =head1 SYNOPSIS
 
@@ -328,6 +328,11 @@ F<~/.config/mdee>, none of which it can write.  B<--output> cannot be
 used for this reason.  The only place it can write is
 F<mdee-docker-I<UID>> of the temporary directory (C<TMPDIR>, or
 F</tmp>), where the images made for the terminal are kept.
+
+The settings of B<less> are taken there: C<LESS>, C<LESSKEY_CONTENT>
+and C<NUP_LESSKEY>, and C<PAGER>, C<NUP_PAGER> and C<NUP_PAGE_PAGER>
+when the command is C<less>.  Another pager is not used, as it may not
+be in the image.
 
 The image is not pulled: when it is not on the machine, the command to
 get it is shown.
@@ -1174,6 +1179,9 @@ C<default[border_style]> in the configuration file gives the style used
 without this option; unlike the option, it does not draw the border when
 only one column fits.
 
+A number at the end is the gap between the columns: C<box:1> draws the
+boxes a space apart (see L<ansicolumn(1)|App::ansicolumn>).
+
 =item B<-->[B<no->]B<page-number>
 
 Show page number on the bottom border of each column.  Enabled by
@@ -1196,7 +1204,8 @@ and C<FILE> theme keys (see C<--config>).
 =item B<--[no-]pager>[=I<COMMAND>]
 
 Set the pager command.  Use C<--pager=less> to specify a pager,
-or C<--no-pager> to disable paging.
+or C<--no-pager> to disable paging.  The command given is also used
+for a single pane and with C<--style=pager>, in place of C<PAGER>.
 
 =item B<-T> I<DEVICE>, B<--device>=I<DEVICE>
 
@@ -1328,7 +1337,8 @@ does.
 
 =item * The terminal is iTerm2 3.7.3 or later, Ghostty, kitty, or
 L<herdr|https://herdr.dev> with C<kitty_graphics>
-in its configuration, and takes the images.
+in its configuration, and takes the images.  In B<tmux>, it is the
+terminal outside (see L</Images in tmux>).
 
 =item * The pager is C<less> 632 or later, which supports
 C<LESSUTFCHARDEF>.
@@ -1417,6 +1427,27 @@ With B<--lateral>, C<less> sends again all the images of a line on the
 left of the screen whenever it shows the line, as it sends the other
 sequences there.  In herdr, some images of the later pages of a text
 with many images may not be shown then.
+
+=head2 Images in tmux
+
+In B<tmux>, the images are sent through it to the terminal outside,
+which is one of those above.  B<tmux> tells its name and version, and
+has to know that it takes colors of 24 bits (C<RGB> of
+C<terminal-features>), which it does by itself for these terminals.
+
+The sequence for this is allowed by C<allow-passthrough> of B<tmux>,
+which is off by default.  B<mdee> turns it on for its pane while it
+runs, and puts it back at the end.
+
+When the terminal reads the files of this machine, it is given their
+paths.  Otherwise, on another machine or in herdr, all the images are
+sent before the text is shown, which takes time with many images.
+
+The images are sent once, whatever B<--image-inline> is.  They are
+shown again when the window or the pane is shown again, but not when
+the session is attached from another terminal: run B<mdee> again there.
+
+B<screen> does not show images.
 
 =head1 MERMAID DIAGRAMS
 

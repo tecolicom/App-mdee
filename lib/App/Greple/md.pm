@@ -2668,6 +2668,17 @@ sub load_package {
 
 # The functions of --begin, parsed once.  The names belong to main, as
 # with the --begin of greple.
+# --begin of greple, given by mdee: the name of the file for the label
+# on the border, which ansicolumn reads at the start of the text of each
+# file (CONTROL SEQUENCE in its manual), percent-encoded.
+sub file_name {
+    my %arg = @_;
+    my $name = $arg{&FILELABEL} // return;
+    utf8::encode($name) if utf8::is_utf8($name);
+    $name =~ s/([^-A-Za-z0-9_.\/])/sprintf '%%%02X', ord $1/ge;
+    STDOUT->printflush("\e]2674;file=$name\e\\");
+}
+
 sub begin_functions {
     state $func = [ map {
         parse_func({ PACKAGE => 'main' }, $_) or die "$_: function format error\n";

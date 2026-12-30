@@ -711,12 +711,44 @@ subtest q(theme name with a path) => sub {
 subtest q(filename option) => sub {
     my $help = `$mdee --help 2>&1`;
     like($help, qr/--\[no-\]filename/, q(--help shows --filename option));
+    my $run = sub { my $o = `COLUMNS=200 $mdee -ddn @_ 2>&1`; $o };
+    my $two = "$test_md $test_md";
 
-    my $default = `COLUMNS=200 $mdee -ddn -V $test_md $test_md 2>&1`;
-    unlike($default, qr/debug: greple .* -h /, q(file names are shown by default));
+    # on the border of nup: greple shows no label, and tells the names
+    for my $opt ('', '-L', '-V') {
+        my $out = $run->($opt, $two);
+        like($out, qr/debug: nup .*--filename=name /, qq(the name on the border: $opt));
+        like($out, qr/debug: greple .* -h .*md::file_name/, q(... no label by greple));
+        like($run->($opt, '--filename=path', $two), qr/debug: nup .*--filename=path /, q(... the path));
+        my $none = $run->($opt, '--no-filename', $two);
+        unlike($none, qr/debug: nup .*--filename=/, q(... --no-filename: not on the border));
+        like($none, qr/debug: greple .* -h /, q(... nor by greple));
+        unlike($none, qr/md::file_name/, q(... not told));
+    }
+    # in the text where there is no top line of the border
+    for my $opt ('-C1', '--bs=frame:bc', '-s cat', '-s pager', '--cat-v') {
+        my $out = $run->($opt, $two);
+        unlike($out, qr/debug: greple .* -h /, qq(the label in the text: $opt));
+        unlike($out, qr/md::file_name|debug: nup .*--filename=/, q(... not on the border));
+    }
+    unlike($run->($test_md), qr/debug: nup .*--filename=/, q(one file: no name));
+    like($run->('--filename=foo', $test_md), qr/name or path expected/, q(a wrong value));
 
-    my $none = `COLUMNS=200 $mdee -ddn -V --no-filename $test_md $test_md 2>&1`;
-    like($none, qr/debug: greple .* -h /, q(--no-filename passes -h to greple));
+    # the label in the text, the name or the path
+    use File::Temp ();
+    my $dir = File::Temp->newdir;
+    for my $n ('a b', 'c;%') {
+        open my $fh, '>', "$dir/$n.md" or die;
+        print $fh "# head\n\ntext\n";
+    }
+    my $files = "'$dir/a b.md' '$dir/c;%.md'";
+    my $plain = sub { `COLUMNS=200 $mdee @_ $files 2>&1` =~ s/\e\[[\d;]*[mK]//gr };
+    like($plain->('-s cat'), qr/^  a b\.md$/m, q(the name in the text));
+    like($plain->('-s cat --filename=path'), qr/^  \Q$dir\E\/a b\.md$/m, q(the path in the text));
+    like($plain->('-s cat', q(--config 'FILE_FORMAT=file x/y: %s:')), qr/^file x\/y: a b\.md:$/m, q(the text of the format is left));
+    # what goes to ansicolumn
+    my $greple = `greple -Mmd -- --filter -h --begin '&App::Greple::md::file_name' -- $files`;
+    like($greple, qr/\e\]2674;file=[^;%]*a%20b\.md\e\\.*\e\]2674;file=[^;%]*c%3B%25\.md\e\\/s, q(the names are encoded));
 };
 
 # Test: nup does not highlight the output of mdee

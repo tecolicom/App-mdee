@@ -463,6 +463,12 @@ subtest q(lateral option) => sub {
     like($long, qr/debug: nup .*--lateral/, q(--lateral gives nup --lateral));
     my $plain = `COLUMNS=300 $mdee -ddn $test_md 2>&1`;
     unlike($plain, qr/--lateral/, q(without it nup gets no --lateral));
+    # each file is a row of its own, as nup makes of files
+    my $rows = qr/debug: nup .*--column-opts.* --pages /;
+    unlike($long, $rows, q(one file: one row));
+    like(`COLUMNS=300 $mdee -ddn --lateral $test_md $test_md 2>&1`, $rows, q(two files: a row for each));
+    like(`COLUMNS=300 $mdee -ddn --lateral --no-table $test_md $test_md 2>&1`, $rows, q(... also with --no-table));
+    like(`COLUMNS=300 $mdee -ddn $test_md $test_md 2>&1`, $rows, q(... and without --lateral));
 
     # a single pane has nothing to put on the right, and goes to the
     # pager as without -L, unless --nup is given

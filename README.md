@@ -67,7 +67,7 @@ Version 2.00\_09
      -S  --pane-width=#     pane width (default: 85)
     --bs --border-style=#   border style
          --[no-]page-number page number on border (default: on)
-         --[no-]filename    file name label (default: on)
+         --[no-]filename    name (=path: path) of each file (default: on)
          --[no-]pager[=#]   pager command
      -T  --device=#         output device: tty, pdf, or a paper for PDF
                             (e.g., a4, a4p, a3l)
@@ -1028,7 +1028,7 @@ bold text, etc.).
 - **-V**, **--parallel**
 
     Show two or more files side by side, one pane per file, instead of
-    one after another.  The screen shows as many files as fit, as many
+    one after another, each in pages of its own from a new row.  The screen shows as many files as fit, as many
     as the pages of a single file, but not more than there are, and the
     rest continue below; `--pane` gives the number.  Ignored with a
     single file.
@@ -1051,6 +1051,9 @@ bold text, etc.).
     is given.  It is ignored with `-o`, which writes the pages as without
     it.  It cannot be used with `--width`, and nup refuses it with rows
     (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
+    With two or more files, each has a row of its own, below that of the
+    file before it: `j` and `k`, the down and up arrows and others move to
+    the next and the previous file (App::nup later than 2.06).
     With `--parallel`, the files go on to the right in the same way,
     each file a column scrolled up and down as usual; see `--parallel`.
     `default[lateral]=1` in the configuration file makes it the default;
@@ -1112,13 +1115,18 @@ bold text, etc.).
     line for a border style without the top one, as `frame:bc`.  Enabled by
     default.  Use `--no-page-number` to disable.
 
-- **--**\[**no-**\]**filename**
+- **--**\[**no-**\]**filename**\[=**name**|**path**\]
 
-    Show the file name label at the top of each file.  Enabled by
-    default.  Use `--no-filename` to hide it, for example when files are
-    shown side by side with `--parallel` and the panes should start with
-    the text.  The label format and color are set by the `FILE_FORMAT`
-    and `FILE` theme keys (see `--config`).
+    Show the name of each file when there is more than one: at the left of
+    the top line of the border, once for a page, or on each pane with
+    `--parallel` and `--lateral`.  Without a top line (a single column, a
+    border style as `frame:bc`, or the styles without nup), it is a label
+    at the top of the text, whose format and color are set by the
+    `FILE_FORMAT` and `FILE` theme keys (see `--config`).
+
+    It is the name without the directories; `--filename=path` shows the
+    path as it is given.  Enabled by default.  Use `--no-filename` to hide
+    it.
 
 ## Output Options
 

@@ -86,7 +86,7 @@ Version 2.00_09
      -S  --pane-width=#     pane width (default: 85)
     --bs --border-style=#   border style
          --[no-]page-number page number on border (default: on)
-         --[no-]filename    file name label (default: on)
+         --[no-]filename    name (=path: path) of each file (default: on)
          --[no-]pager[=#]   pager command
      -T  --device=#         output device: tty, pdf, or a paper for PDF
                             (e.g., a4, a4p, a3l)
@@ -259,7 +259,7 @@ declare -A OPTS=(
     [           page | P  :>pass_nup # page height           ]=
     [   border-style | bs :>pass_nup # border style          ]=
     [    page-number |     >pass_nup # page number           ]=
-    [       filename |               # file name label       ]=1
+    [       filename |   ?           # file name label       ]=name
     [          image |     ?         # image types to show   ]=png,jpeg,gif,svg,mermaid
     [   image-inline |     :         # images in the text    ]=
     [          cat-v |               # visualize whitespace  ]=
@@ -871,7 +871,6 @@ fi
 if [[ $lateral ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} && ! $_paper ]]; then
     lateral=
 fi
-
 # A single pane goes to the pager without pages, unless nup has to
 # write the output to PDF or to a file (see the stages below).  It has
 # nothing for the border to part, and the border is not drawn, unless
@@ -882,6 +881,28 @@ if [[ $nup ]] && (( _cols == 1 )) && [[ ! ${_nup_explicit:-} && ! ${parallel:-} 
     _single=1
     [[ $_bs_given ]] || _no_border=1
     [[ $_tty_total ]] && _total=$_tty_total
+fi
+
+# Two or more files are laid out as nup does files, each from a new row:
+# --pages of ansicolumn makes a file of each part divided by \f (see
+# run_nup).  Their names are on the top line of the border when it has
+# one: the md module tells them to ansicolumn (_border_name).  Otherwise
+# greple puts them in the text.  nup is asked for the top line only for
+# a style of the user.
+[[ -v filename ]] && : ${filename:=name}
+case ${filename:-} in
+    ''|name|path) ;;
+    *) die "--filename: name or path expected, not '$filename'" ;;
+esac
+_file_rows= _border_name=
+if [[ $nup && ! $_single ]] && (( $# > 1 )); then
+    [[ ${parallel:-} ]] || _file_rows=1
+    if [[ ${filename:-} && ! ${cat_v:-} ]]; then
+        if [[ $_bs_given || ${NUP_OPTS:-} ]] && [[ ! ${_geom[top]:-} ]]; then
+            nup_geometry || :
+        fi
+        (( ${_geom[top]:-1} > 0 )) && _border_name=$filename
+    fi
 fi
 
 # The width of a pane inside the border: the whole width without the
@@ -1117,15 +1138,22 @@ run_greple() {
     local -n _tr="theme_${mode}"
     local _file_cm="${_tr[FILE]//'${base}'/${_tr[base]}}"
 
-    # -h: no file name label (--no-filename)
+    # -h: no file name label (--no-filename), or the name on the border
     local -a _file_opt=()
-    [[ ${filename:-} ]] || _file_opt=(-h)
+    [[ ${filename:-} && ! $_border_name ]] || _file_opt=(-h)
+    # the name without the directories, between \r put around it
+    local _file_format=${_tr[FILE_FORMAT]}
+    if [[ ${filename:-} == name && ! $_border_name ]]; then
+        _file_format=${_file_format//%s/'\r%s\r'}
+        _file_cm+=';sub{s{\r(?:.*/)?(.*?)\r}{$1}sr}'
+    fi
     # The second -- ends the options of greple: a file name starting
     # with - is a file, not an option.
     invoke greple "${md_opts[@]}" "${pass_md[@]}" -- \
         --filter --filestyle=once --color=always ${_file_opt[@]+"${_file_opt[@]}"} \
-        --format "FILE=${_tr[FILE_FORMAT]}" --cm "FILE=${_file_cm}" \
+        --format "FILE=$_file_format" --cm "FILE=${_file_cm}" \
         --begin 'sub{STDOUT->printflush("\f") if state $once++}' \
+        ${_border_name:+--begin '&App::Greple::md::file_name'} \
         -- "$@"
 }
 
@@ -1137,14 +1165,15 @@ declare -a width_opts=()
 declare -a intact_opts=()
 [[ $_intact ]] && intact_opts=(--intact)
 run_nup() {
+    local -a _ac=(${_file_rows:+--pages} ${intact_opts[@]+"${intact_opts[@]}"})
     if [[ ${parallel:-} ]]; then
         # one \f separated page per file; ansicolumn -V shows pages side by side
         invoke nup "${pass_nup[@]}" -V --pane=$_cols${_rows:+,$_rows} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
     elif (( ${#width_opts[@]} > 0 )); then
         # fix the pane count so that nup agrees with the fold width
-        invoke nup "${pass_nup[@]}" --pane=$_cols${_rows:+,$_rows} "${width_opts[@]}" ${intact_opts[@]+--column-opts "${intact_opts[@]}" --}
-    elif (( ${#intact_opts[@]} > 0 )); then
-        invoke nup "${pass_nup[@]}" --column-opts "${intact_opts[@]}" --
+        invoke nup "${pass_nup[@]}" --pane=$_cols${_rows:+,$_rows} "${width_opts[@]}" ${_ac[@]+--column-opts "${_ac[@]}" --}
+    elif (( ${#_ac[@]} > 0 )); then
+        invoke nup "${pass_nup[@]}" --column-opts "${_ac[@]}" --
     else
         invoke nup "${pass_nup[@]}"
     fi
@@ -1174,6 +1203,7 @@ pass_nup+=("--runin=$runin" "--runout=$runout" "--boundary=$boundary")
 (( pane_width != 85 )) && pass_nup+=("--pane-width=$pane_width")
 (( pane != 0 ))        && pass_nup+=("--pane=$pane${_rows:+,$_rows}")
 [[ $lateral ]]         && pass_nup+=(--lateral)
+[[ $_border_name ]]    && pass_nup+=("--filename=$_border_name")
 [[ $device ]]          && pass_nup+=(-T "$device")
 [[ $output ]]          && pass_nup+=(-o "$output")
 
@@ -2471,7 +2501,7 @@ All controllable fields are enabled by default.
 =item B<-V>, B<--parallel>
 
 Show two or more files side by side, one pane per file, instead of
-one after another.  The screen shows as many files as fit, as many
+one after another, each in pages of its own from a new row.  The screen shows as many files as fit, as many
 as the pages of a single file, but not more than there are, and the
 rest continue below; C<--pane> gives the number.  Ignored with a
 single file.
@@ -2494,6 +2524,9 @@ turned off: the pages go to the pager as without it, unless C<--nup>
 is given.  It is ignored with C<-o>, which writes the pages as without
 it.  It cannot be used with C<--width>, and nup refuses it with rows
 (C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
+With two or more files, each has a row of its own, below that of the
+file before it: C<j> and C<k>, the down and up arrows and others move to
+the next and the previous file (App::nup later than 2.06).
 With C<--parallel>, the files go on to the right in the same way,
 each file a column scrolled up and down as usual; see C<--parallel>.
 C<default[lateral]=1> in the configuration file makes it the default;
@@ -2555,13 +2588,18 @@ than 2.06, at the right of the top line, or in the middle of the bottom
 line for a border style without the top one, as C<frame:bc>.  Enabled by
 default.  Use C<--no-page-number> to disable.
 
-=item B<-->[B<no->]B<filename>
+=item B<-->[B<no->]B<filename>[=B<name>|B<path>]
 
-Show the file name label at the top of each file.  Enabled by
-default.  Use C<--no-filename> to hide it, for example when files are
-shown side by side with C<--parallel> and the panes should start with
-the text.  The label format and color are set by the C<FILE_FORMAT>
-and C<FILE> theme keys (see C<--config>).
+Show the name of each file when there is more than one: at the left of
+the top line of the border, once for a page, or on each pane with
+C<--parallel> and C<--lateral>.  Without a top line (a single column, a
+border style as C<frame:bc>, or the styles without nup), it is a label
+at the top of the text, whose format and color are set by the
+C<FILE_FORMAT> and C<FILE> theme keys (see C<--config>).
+
+It is the name without the directories; C<--filename=path> shows the
+path as it is given.  Enabled by default.  Use C<--no-filename> to hide
+it.
 
 =back
 

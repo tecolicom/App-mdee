@@ -4,7 +4,8 @@ Date: 2026-11-20
 
 Status: Tables Kept Intact is implemented (ansicolumn `--intact`, md
 module `intact=table`, mdee), except repeating its header row.  Of the
-OSC part, only `need` is implemented (2026-12-04); the rest is a draft.
+OSC part, `need` (2026-12-04) and `file` (2026-12-30) are implemented;
+the rest is a draft.
 
 ## Motivation
 
@@ -171,7 +172,7 @@ Two kinds of key:
 
 | Key | Kind | Producer | Use |
 |---|---|---|---|
-| `file=PATH` | state | mdee (greple's `--format FILE=`) | The file the following lines come from.  ansicolumn uses it for `%f` (base name) and `%F` (path) in labels, in place of the name from the command line. |
+| `file=PATH` | state | mdee (greple's `--format FILE=`) | The file the following lines come from.  ansicolumn uses it for `%f` (base name) and `%F` (path) in labels, in place of the name from the command line.  Implemented, at the start of the text or of a part of `--pages` only, written by `file_name` of the md module. |
 
 ### Phase 2
 

@@ -1107,7 +1107,9 @@ bold text, etc.).
 
 - **--**\[**no-**\]**page-number**
 
-    Show page number on the bottom border of each column.  Enabled by
+    Show page number on the border of each column: with App::nup later
+    than 2.06, at the right of the top line, or in the middle of the bottom
+    line for a border style without the top one, as `frame:bc`.  Enabled by
     default.  Use `--no-page-number` to disable.
 
 - **--**\[**no-**\]**filename**

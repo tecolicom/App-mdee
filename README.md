@@ -315,6 +315,11 @@ Use [tecolicom/tap](https://github.com/tecolicom/homebrew-tap):
     when the command is `less`.  Another pager is not used, as it may not
     be in the image.
 
+    The terminal in a container does not tell the pixels of its cells, so
+    that they are given to it as `TERM_SCREEN_CELL` (see
+    [Text::ANSI::Image](https://metacpan.org/pod/Text%3A%3AANSI%3A%3AImage)), for images to be drawn as finely as without
+    **--docker**.
+
     The image is not pulled: when it is not on the machine, the command to
     get it is shown.
 

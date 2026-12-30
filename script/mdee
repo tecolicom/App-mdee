@@ -571,6 +571,17 @@ file_root() {   # the directory, and its git top, by the path given
     [[ $(cd -- "${dir:-/}" && pwd -P) == "$top" ]] || return 1
     echo "$top:$dir"
 }
+# WxH from the window size of the terminal, as tty_size of
+# Text::ANSI::Image; nothing when it does not tell, or without perl
+screen_cell() {
+    perl -e '
+        open my $tty, "+<", "/dev/tty" or exit;
+        my $buf = "\0" x 8;
+        ioctl $tty, $^O eq "darwin" ? 0x40087468 : 0x5413, $buf or exit;
+        my($rows, $cols, $x, $y) = unpack "S4", $buf;
+        printf "%.6gx%.6g", $x / $cols, $y / $rows if $rows && $cols && $x && $y;
+    '
+}
 run_docker() {
     local image=${docker_image:-tecolicom/mdee:$my_version} home=/run/mdee file root v found
     local cache=${TMPDIR:-/tmp}
@@ -604,6 +615,12 @@ run_docker() {
              LESS LESSKEY_CONTENT NUP_LESSKEY; do
         [[ -v $v ]] && opt+=(--env "$v")
     done
+    # the pixels of the screen in a cell, which the terminal of the
+    # container does not tell, so that images are sent as finely as here
+    v=
+    [[ -t 1 ]] && v=$(screen_cell 2>/dev/null) || :
+    v=${v:-${TERM_SCREEN_CELL:-}}
+    [[ $v ]] && opt+=(--env "TERM_SCREEN_CELL=$v")
     # the pager, when it is less, by its name: another command, or the
     # path of this one, may not be there
     for v in PAGER NUP_PAGER NUP_PAGE_PAGER; do
@@ -1677,6 +1694,11 @@ The settings of B<less> are taken there: C<LESS>, C<LESSKEY_CONTENT>
 and C<NUP_LESSKEY>, and C<PAGER>, C<NUP_PAGER> and C<NUP_PAGE_PAGER>
 when the command is C<less>.  Another pager is not used, as it may not
 be in the image.
+
+The terminal in a container does not tell the pixels of its cells, so
+that they are given to it as C<TERM_SCREEN_CELL> (see
+L<Text::ANSI::Image>), for images to be drawn as finely as without
+B<--docker>.
 
 The image is not pulled: when it is not on the machine, the command to
 get it is shown.

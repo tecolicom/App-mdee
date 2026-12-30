@@ -41,6 +41,12 @@ like($out, qr/ --env HERDR_ENV /, 'the variables of the terminal');
 unlike($out, qr/SECRET|KEY|TMUX/, '... and no others');
 unlike($out, qr/ --tty /, 'no terminal');
 {
+    local $ENV{TERM_SCREEN_CELL} = '16x34';
+    like($run->('repo/a', '-D x.md'), qr/ --env TERM_SCREEN_CELL=16x34 /, 'the pixels of a cell given');
+    delete $ENV{TERM_SCREEN_CELL};
+    unlike($run->('repo/a', '-D x.md'), qr/TERM_SCREEN_CELL/, '... none without a terminal');
+}
+{
     local @ENV{qw(LESS NUP_LESSKEY PAGER NUP_PAGER NUP_PAGE_PAGER LESSOPEN)}
         = ('-R', '', 'nup -A', '/x/bin/less --file-size', 'less', '|/x/lesspipe %s');
     delete local $ENV{LESSKEY_CONTENT};

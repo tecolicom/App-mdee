@@ -1052,8 +1052,7 @@ bold text, etc.).
     it.  It cannot be used with `--width`, and nup refuses it with rows
     (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
     With two or more files, each has a row of its own, below that of the
-    file before it, and the name has the marks of those above and below, as
-    `▴ file ▿`: `j` and `k`, the down and up arrows and others move to
+    file before it: `j` and `k`, the down and up arrows and others move to
     the next and the previous file (App::nup later than 2.06).
     With `--parallel`, the files go on to the right in the same way,
     each file a column scrolled up and down as usual; see `--parallel`.
@@ -1124,6 +1123,10 @@ bold text, etc.).
     border style as `frame:bc`, or the styles without nup), it is a label
     at the top of the text, whose format and color are set by the
     `FILE_FORMAT` and `FILE` theme keys (see `--config`).
+
+    On the border, unless the files are side by side, the name has a
+    triangle on each side, as `▴ file ▿`, filled when there is a page or a
+    file above or below; see [nup(1)](https://metacpan.org/pod/App%3A%3Anup).
 
     It is the name without the directories; `--filename=path` shows the
     path as it is given.  Enabled by default.  Use `--no-filename` to hide

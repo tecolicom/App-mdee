@@ -2525,8 +2525,7 @@ is given.  It is ignored with C<-o>, which writes the pages as without
 it.  It cannot be used with C<--width>, and nup refuses it with rows
 (C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
 With two or more files, each has a row of its own, below that of the
-file before it, and the name has the marks of those above and below, as
-C<▴ file ▿>: C<j> and C<k>, the down and up arrows and others move to
+file before it: C<j> and C<k>, the down and up arrows and others move to
 the next and the previous file (App::nup later than 2.06).
 With C<--parallel>, the files go on to the right in the same way,
 each file a column scrolled up and down as usual; see C<--parallel>.
@@ -2597,6 +2596,10 @@ C<--parallel> and C<--lateral>.  Without a top line (a single column, a
 border style as C<frame:bc>, or the styles without nup), it is a label
 at the top of the text, whose format and color are set by the
 C<FILE_FORMAT> and C<FILE> theme keys (see C<--config>).
+
+On the border, unless the files are side by side, the name has a
+triangle on each side, as C<▴ file ▿>, filled when there is a page or a
+file above or below; see L<nup(1)|App::nup>.
 
 It is the name without the directories; C<--filename=path> shows the
 path as it is given.  Enabled by default.  Use C<--no-filename> to hide

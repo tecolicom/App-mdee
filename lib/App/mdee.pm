@@ -4,7 +4,7 @@ package App::mdee;
 # POD documentation is appended from script/mdee at release time.
 # See minil.toml for details.
 
-our $VERSION = "2.00_10";
+our $VERSION = "2.00_11";
 
 1;
 =encoding utf-8
@@ -15,7 +15,7 @@ mdee - em·dee, Markdown Easy on the Eyes
 
 =head1 VERSION
 
-Version 2.00_10
+Version 2.00_11
 
 =head1 SYNOPSIS
 
@@ -44,8 +44,9 @@ Version 2.00_10
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
          --[no-]nup         nup paged output (default: on)
-     -V  --parallel         show files side by side
-     -L  --[no-]lateral     all pages in one row, scrolled sideways
+     -V  --parallel         each file in a column, the next one on the right
+         --paginate         divide the columns of -V into pages
+     -L  --[no-]lateral     each file in a row, the next one below
          --[no-]rule        use Unicode rules for tables (default: on)
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
          --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
@@ -203,13 +204,23 @@ C<--pane> (C<-C>) sets the number of columns directly.  The
 C<--width> (C<-w>) option replaces the terminal width in this
 calculation and limits the output to that width.
 
-With two or more files, C<--parallel> shows the files side by side,
-one pane per file, instead of one after another.  Each file is
-folded to its pane width, and the panes scroll together in the
-pager.  The screen shows as many files as fit, as many as the pages
-of a single file, and the files that do not fit in one row continue
-on the next, or on the right with C<--lateral>; C<--pane> (C<-C>)
-sets the number of panes.
+The files can be laid out in two more ways:
+
+    mdee a b c        a1 a2         pages, and the next file below
+                      a3
+                      b1 b2
+
+    mdee -L a b c     a1 a2 a3 ->   a row for each file, and the
+                      b1 b2         next one below
+                      c1 c2 c3 ->
+
+    mdee -V a b c     a  b  c ->    a column for each file, and the
+                      |  |  |       next one on the right
+
+C<-V> is good for comparing files, as a text and its translation: they
+scroll together, without pages.  With C<-V --paginate>, the columns are
+divided into pages.  One file is laid out as each of the files is.  See
+L<nup(1)|App::nup> for more, and for the keys of C<less>.
 
 Use C<-p> (C<--style=pager>) for a simpler view without nup
 formatting — highlighted output is piped directly through a
@@ -1109,38 +1120,46 @@ All controllable fields are enabled by default.
 
 =item B<-V>, B<--parallel>
 
-Show two or more files side by side, one pane per file, instead of
-one after another, each in pages of its own from a new row.  The screen shows as many files as fit, as many
-as the pages of a single file, but not more than there are, and the
-rest continue below; C<--pane> gives the number.  Ignored with a
-single file.
+Show each file in a column of its own, and the next one on the right.
+The screen shows as many files as fit, but not more than there are, or
+the number given by C<--pane>, and the others are seen by scrolling
+sideways, a file at a time.  The files are not divided into pages, unless
+C<--paginate> is given.  C<--lateral> makes no difference.
 
-With C<--lateral>, the rest go on to the right in one row instead,
-and are scrolled sideways, a file at a time:
+    mdee -V *.md
+    mdee -V -C3 *.md
 
-    mdee -LV *.md
-    mdee -LVC3 *.md
+With C<-o> and C<-T>, which are not scrolled, the files which do not fit
+are below.
+
+=item B<--paginate>
+
+Divide the columns of C<--parallel> into pages, as high as the screen,
+which go on below.  It has no effect without C<--parallel>.
 
 =item B<-L>, B<--[no-]lateral>
 
-Put all the pages in one row, given to L<nup(1)|App::nup> as its
-C<--lateral>.  The screen shows as many pages as without it, and
+Put all the pages of a file in one row, and the next file below, given
+to L<nup(1)|App::nup> as its C<--lateral>.  The screen shows as many pages as without it, and
 space and C<b> of C<less> move by the screen as usual, while C<h> and
 C<l> move by one page; see L<nup(1)|App::nup> for the keys and the
 build of C<less> that keeps the pages at the edge of the screen.  When
 only one column fits, there is nothing to put on the right, and it is
 turned off: the pages go to the pager as without it, unless C<--nup>
-is given.  It is ignored with C<-o>, which writes the pages as without
-it.  It cannot be used with C<--width>, and nup refuses it with rows
-(C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
-With two or more files, each has a row of its own, below that of the
-file before it: C<j> and C<k>, the down and up arrows and others move to
-the next and the previous file (App::nup later than 2.06).
-With C<--parallel>, the files go on to the right in the same way,
-each file a column scrolled up and down as usual; see C<--parallel>.
+or the number of rows is given.  It is ignored with C<-o>, which writes
+the pages as without it.  It cannot be used with C<--width>, and nup
+refuses it with PDF output (C<-T>).
+C<j> and C<k>, the down and up arrows and others move to the next and
+the previous file (App::nup later than 2.06).
 C<default[lateral]=1> in the configuration file makes it the default;
-the default is left out where the option cannot be used, and
-C<default[width]> is not used with it.
+the default is left out where the option cannot be used and with the
+number of rows, and C<default[width]> is not used with it.
+
+With the number of rows, the screen shows as many files, one above
+another, scrolled sideways together (App::nup later than 2.07).  Two
+languages of a book can be read on one screen:
+
+    mdee -L -C3,2 alice.en.md alice.ja.md
 
 =item B<-C> I<C>[,I<R>], B<--pane>=I<C>[,I<R>]
 
@@ -1206,7 +1225,7 @@ border style as C<frame:bc>, or the styles without nup), it is a label
 at the top of the text, whose format and color are set by the
 C<FILE_FORMAT> and C<FILE> theme keys (see C<--config>).
 
-On the border, unless the files are side by side, the name has a
+On the border, unless the files are side by side without pages, the name has a
 triangle on each side, as C<▴ file ▿>, filled when there is a page or a
 file above or below; see L<nup(1)|App::nup>.
 
@@ -1442,7 +1461,7 @@ B<--image-inline=none>, they are sent to the terminal once, and again
 by C<less> when it switches to the alternate screen (see
 C<LESS_TERMCAP_ti> in L</Less Environment Variables>).
 
-With B<--lateral>, C<less> sends again all the images of a line on the
+With B<--lateral> and B<--parallel>, C<less> sends again all the images of a line on the
 left of the screen whenever it shows the line, as it sends the other
 sequences there.  In herdr, some images of the later pages of a text
 with many images may not be shown then.
@@ -2147,6 +2166,29 @@ C<NUP_OPTS>, and puts C<nup> in C<GETOPTEX_NO_USER_SETTINGS> so that
 the startup file of C<nup> (F<~/.config/nup/nuprc>, C<nup> 2.0 and
 later) is not read.  Names already in the variable are kept.  The
 layout is set by the options of B<mdee> and its F<config.sh>.
+
+=head2 Another command for nup
+
+=over 4
+
+=item C<MDEE_NUP>
+
+The command run in place of C<nup>, which has to take the options of
+C<nup>.  The default is C<nup>.  It is for C<zup>, a pager written in
+Rust which lays the panes out as C<nup> does:
+
+    MDEE_NUP=zup mdee README.md
+
+C<zup> is given C<--no-auto-paginate>, so that a single column with
+C<--nup> has pages, as that of C<nup>.  Its settings (C<ZUP_OPTS> and
+its startup file) are not used, as those of C<nup> are not, but
+C<ZUP_PAGER>, C<ZUP_PAGE_PAGER> and C<ZUP_LESSKEY> are, in place of
+those of C<nup>.
+
+PDF (C<-T>, and C<-o> with a name ending with C<.pdf>) is made by
+C<nup> in any case, and so is the output of C<--docker>.
+
+=back
 
 =head1 SEE ALSO
 

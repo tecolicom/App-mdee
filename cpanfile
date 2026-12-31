@@ -8,10 +8,10 @@ requires 'URI::Escape';
 
 requires 'App::ansiecho';
 requires 'App::ansifold', '1.38';
-requires 'App::ansicolumn', '2.03';
+requires 'App::ansicolumn', '2.04';
 requires 'Term::ANSIColor::Concise', '3.03';
 
-requires 'App::nup', '2.07';
+requires 'App::nup', '2.08';
 requires 'Text::ANSI::Highlight', '0.04';
 requires 'Text::ANSI::Image', '0.10';
 requires 'Getopt::Long::Bash', '2.0.0';

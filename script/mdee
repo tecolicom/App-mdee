@@ -1205,8 +1205,15 @@ run_column() {
     invoke "${nup_command[@]}" "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${_inset[@]+"${_inset[@]}"} ${intact_opts[@]+"${intact_opts[@]}"} --
 }
 run_cat_v()  { invoke cat-v --nl=0; }
-# --pager=COMMAND, or else PAGER
-run_pager()  { invoke ${pager:-${PAGER:-less}}; }
+# --pager=COMMAND, or else PAGER.  h and H of less do nothing in place of
+# its help, as nup makes them, unless NUP_LESSKEY gives the keys.
+run_pager() {
+    local -a _cmd=(${pager:-${PAGER:-less}})
+    if [[ ${_cmd[0]##*/} == less && ! -v NUP_LESSKEY ]]; then
+        local -x LESSKEY_CONTENT="${LESSKEY_CONTENT:+$LESSKEY_CONTENT$'\n#command\n'}h noaction;H noaction"
+    fi
+    invoke "${_cmd[@]}"
+}
 
 # Set defaults for less environment (-X is added below for images)
 export LESS="${LESS:--R}"
@@ -3562,6 +3569,13 @@ which set the title of the window, are passed on as well.
 When images are shown, B<mdee> adds C<10EEEE:p>, so that C<less>
 treats the placeholder character of the images as printable.
 
+=item C<LESSKEY_CONTENT>
+
+When the pager is B<less> (661 or later), C<h> and C<H> are made to do
+nothing in place of showing its help, as L<nup(1)|App::nup> does, after
+the keys already in this variable.  F1 still shows the help.  The keys
+are left as they are when C<NUP_LESSKEY> is set.
+
 =item C<LESSANSIENDCHARS>
 
 Default: C<mK>.  This tells C<less> to recognize ANSI sequences
@@ -3571,7 +3585,7 @@ sequence is used for background color rendering.
 =back
 
 If you already have these variables set in your environment, B<mdee>
-does not override them.
+does not override them; it only adds to C<LESSKEY_CONTENT>.
 
 =head2 Settings of nup
 

@@ -1995,6 +1995,13 @@ through `nup`), the following environment variables affect behavior.
     When images are shown, **mdee** adds `10EEEE:p`, so that `less`
     treats the placeholder character of the images as printable.
 
+- `LESSKEY_CONTENT`
+
+    When the pager is **less** (661 or later), `h` and `H` are made to do
+    nothing in place of showing its help, as [nup(1)](https://metacpan.org/pod/App%3A%3Anup) does, after
+    the keys already in this variable.  F1 still shows the help.  The keys
+    are left as they are when `NUP_LESSKEY` is set.
+
 - `LESSANSIENDCHARS`
 
     Default: `mK`.  This tells `less` to recognize ANSI sequences
@@ -2002,7 +2009,7 @@ through `nup`), the following environment variables affect behavior.
     sequence is used for background color rendering.
 
 If you already have these variables set in your environment, **mdee**
-does not override them.
+does not override them; it only adds to `LESSKEY_CONTENT`.
 
 ## Settings of nup
 

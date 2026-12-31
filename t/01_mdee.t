@@ -814,6 +814,22 @@ subtest 'pager option' => sub {
         like($last->(), qr/\| less -M$/, "$style: PAGER");
         like($last->(q(--pager='more -s')), qr/\| more -s$/, "$style: --pager=COMMAND");
     }
+
+    # h and H of less do not show its help
+    my $dir = tempdir(CLEANUP => 1);
+    for my $name (qw(less more)) {
+        open my $fh, '>', "$dir/$name" or die;
+        print $fh qq(#!/bin/sh\ncat >/dev/null\necho "KEYS: \$LESSKEY_CONTENT"\n);
+        close $fh;
+        chmod 0755, "$dir/$name";
+    }
+    delete local @ENV{qw(LESSKEY_CONTENT NUP_LESSKEY)};
+    my $keys = sub { `$_[0] $mdee -p --pager=$dir/$_[1] $test_md` };
+    is($keys->('', 'less'), "KEYS: h noaction;H noaction\n", 'h and H of less');
+    is($keys->("LESSKEY_CONTENT='x quit'", 'less'),
+       "KEYS: x quit\n#command\nh noaction;H noaction\n", 'after the keys of the user');
+    is($keys->('NUP_LESSKEY=', 'less'), "KEYS: \n", 'not with NUP_LESSKEY');
+    is($keys->('', 'more'), "KEYS: \n", 'not for another pager');
 };
 
 # A file name after -- is a file to greple too, not an option: a name

@@ -182,7 +182,7 @@ The `default` associative array supports:
 
 `default[border_style]` is the style of a border which is drawn: a single pane that goes to the pager has none with it, while `--bs` (also from the startup file) draws one there. It is put in `pass_nup` before nup is asked the geometry.
 
-`--lateral` and `default[lateral]` are both left out with `-o`, which writes the pages as without it (as nup does); `default[lateral]` is also left out where nup cannot make the row (`-w`, rows, PDF), while `-L` given with `-w` is an error; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
+`--lateral` and `default[lateral]` are both left out with `-o`, which writes the pages as without it (as nup does); `default[lateral]` is also left out where nup cannot make the row (`-w`, PDF) and with rows, while `-L` given with `-w` is an error; `-L` given with rows (`-C3,2`) shows as many files on the screen, one above another, each a row of its own; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
 
 Priority: command-line option > config default > built-in default.
 

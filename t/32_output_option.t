@@ -483,6 +483,13 @@ subtest q(lateral option) => sub {
     like($forced, qr/debug: nup .*--lateral/, q(-L --nup with one pane gives nup --lateral));
     unlike($forced, qr/--no-paginate/, q(-L --nup with one pane does not go to the pager directly));
 
+    # with the number of rows, the screen shows as many files
+    for my $with ('-C3,2', '-C3 -R2', '-G3x2', '-C1,2') {
+        my $out = `COLUMNS=300 $mdee -ddn -L $with $test_md $test_md 2>&1`;
+        like($out, qr/debug: nup .*--lateral/, "-L $with gives nup --lateral");
+        like($out, $rows, "-L $with: a row for each file");
+    }
+
     # with --parallel, the screen shows as many files as fit, and the
     # rest go on to the right; not more panes than files
     my $pane = sub { `COLUMNS=$_[0] $mdee -ddn $_[1] 2>&1` =~ /debug: nup .* -V --pane=(\d+) / ? $1 : '' };

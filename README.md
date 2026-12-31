@@ -1064,14 +1064,20 @@ bold text, etc.).
     build of `less` that keeps the pages at the edge of the screen.  When
     only one column fits, there is nothing to put on the right, and it is
     turned off: the pages go to the pager as without it, unless `--nup`
-    is given.  It is ignored with `-o`, which writes the pages as without
-    it.  It cannot be used with `--width`, and nup refuses it with rows
-    (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
+    or the number of rows is given.  It is ignored with `-o`, which writes
+    the pages as without it.  It cannot be used with `--width`, and nup
+    refuses it with PDF output (`-T`).
     `j` and `k`, the down and up arrows and others move to the next and
     the previous file (App::nup later than 2.06).
     `default[lateral]=1` in the configuration file makes it the default;
-    the default is left out where the option cannot be used, and
-    `default[width]` is not used with it.
+    the default is left out where the option cannot be used and with the
+    number of rows, and `default[width]` is not used with it.
+
+    With the number of rows, the screen shows as many files, one above
+    another, scrolled sideways together (App::nup later than 2.07).  Two
+    languages of a book can be read on one screen:
+
+        mdee -L -C3,2 alice.en.md alice.ja.md
 
 - **-C** _C_\[,_R_\], **--pane**=_C_\[,_R_\]
 

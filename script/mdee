@@ -684,18 +684,30 @@ fi
 # (-P and the rows give the lines of a sheet, which decide the font).
 : ${device:=} ${output:=}
 
+# The command run as nup: MDEE_NUP gives another, as zup, which takes
+# the same options.  PDF is made only by nup.  A single column of zup
+# has no pages by default, unlike nup, and --no-auto-paginate makes it
+# the same.  The name is the one of its settings.
+declare -a nup_command=("${MDEE_NUP:-nup}")
+[[ $device || ${output,,} == *.pdf ]] && nup_command=(nup)
+_nup_name=nup
+if [[ ${nup_command[0]##*/} == zup ]]; then
+    _nup_name=zup
+    nup_command+=(--no-auto-paginate)
+fi
+
 # nup is given what it needs, and the settings of the user for nup are
 # not to change it: NUP_OPTS is cleared, and nup is put in
 # GETOPTEX_NO_USER_SETTINGS so that its startup file is not read
 # (nup 2.0 and later).  Names already there are kept, and 1 or * (all
 # programs) is left as it is.  It is done before nup is asked the
 # geometry, which is to be that of the nup run below.
-unset NUP_OPTS
+unset NUP_OPTS ZUP_OPTS
 _no_settings=${GETOPTEX_NO_USER_SETTINGS:-}
 case $_no_settings in
     1|'*') ;;
-    *) [[ " ${_no_settings//,/ } " == *" nup "* ]] \
-           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }nup" ;;
+    *) [[ " ${_no_settings//,/ } " == *" $_nup_name "* ]] \
+           || export GETOPTEX_NO_USER_SETTINGS="${_no_settings:+$_no_settings }$_nup_name" ;;
 esac
 unset _no_settings
 
@@ -706,7 +718,7 @@ unset _no_settings
 declare -A _geom=()
 nup_geometry() {
     local _g _kv
-    _g=$(nup "${pass_nup[@]}" "$@" --geometry </dev/null) || return 1
+    _g=$("${nup_command[@]}" "${pass_nup[@]}" "$@" --geometry </dev/null) || return 1
     _geom=()
     for _kv in $_g; do
         [[ $_kv == *=* ]] && _geom[${_kv%%=*}]=${_kv#*=}
@@ -816,6 +828,9 @@ esac
 [[ $nup   != _ ]] && _nup_explicit=1
 [[ $nup   == _ ]] && nup=${style_defaults[nup]}
 # nup writes the PDF and the output file
+if [[ $nup && ${nup_command[0]} != nup ]] && ! type -P -- "${nup_command[0]}" >/dev/null; then
+    die "MDEE_NUP: ${nup_command[0]}: command not found"
+fi
 if [[ ! $nup ]] && [[ $_paper || $output ]]; then
     die "-T and -o need nup: they do not work with --style=$style or --no-nup"
 fi
@@ -1171,14 +1186,14 @@ run_nup() {
     local -a _ac=(${_file_rows:+--pages} ${intact_opts[@]+"${intact_opts[@]}"})
     if [[ ${parallel:-} ]]; then
         # one \f separated page per file; ansicolumn -V shows pages side by side
-        invoke nup "${pass_nup[@]}" -V --pane=$_cols${_rows:+,$_rows} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
+        invoke "${nup_command[@]}" "${pass_nup[@]}" -V --pane=$_cols${_rows:+,$_rows} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${intact_opts[@]+"${intact_opts[@]}"} --
     elif (( ${#width_opts[@]} > 0 )); then
         # fix the pane count so that nup agrees with the fold width
-        invoke nup "${pass_nup[@]}" --pane=$_cols${_rows:+,$_rows} "${width_opts[@]}" ${_ac[@]+--column-opts "${_ac[@]}" --}
+        invoke "${nup_command[@]}" "${pass_nup[@]}" --pane=$_cols${_rows:+,$_rows} "${width_opts[@]}" ${_ac[@]+--column-opts "${_ac[@]}" --}
     elif (( ${#_ac[@]} > 0 )); then
-        invoke nup "${pass_nup[@]}" --column-opts "${_ac[@]}" --
+        invoke "${nup_command[@]}" "${pass_nup[@]}" --column-opts "${_ac[@]}" --
     else
-        invoke nup "${pass_nup[@]}"
+        invoke "${nup_command[@]}" "${pass_nup[@]}"
     fi
 }
 # --pane=1 unless -C1 has put it in pass_nup already
@@ -1187,7 +1202,7 @@ run_column() {
     local -a _pane=() _bs=() _inset=()
     (( pane == 0 )) && _pane=(--pane=1)
     [[ $_no_border ]] && _bs=(--bs none) _inset=(--inset=0)
-    invoke nup "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${_inset[@]+"${_inset[@]}"} ${intact_opts[@]+"${intact_opts[@]}"} --
+    invoke "${nup_command[@]}" "${pass_nup[@]}" --no-pager --no-paginate ${_bs[@]+"${_bs[@]}"} ${_pane[@]+"${_pane[@]}"} ${width_opts[@]+"${width_opts[@]}"} --column-opts --pages ${_inset[@]+"${_inset[@]}"} ${intact_opts[@]+"${intact_opts[@]}"} --
 }
 run_cat_v()  { invoke cat-v --nl=0; }
 # --pager=COMMAND, or else PAGER
@@ -1312,8 +1327,12 @@ image_pagers() {
             if [[ $nup_pager ]]; then
                 p+=("$nup_pager")
             else
-                p+=("${NUP_PAGER:-less}")
-                [[ ${NUP_PAGE_PAGER:-} ]] && p+=("$NUP_PAGE_PAGER")
+                # NUP_PAGER and NUP_PAGE_PAGER, or those of zup
+                local v=NUP
+                [[ ${nup_command[0]##*/} == zup ]] && v=ZUP
+                local pager_var=${v}_PAGER page_pager_var=${v}_PAGE_PAGER
+                p+=("${!pager_var:-less}")
+                [[ ${!page_pager_var:-} ]] && p+=("${!page_pager_var}")
             fi
             # a single pane goes to the pager of mdee
             p+=("${pager:-${PAGER:-less}}")
@@ -3562,6 +3581,29 @@ C<NUP_OPTS>, and puts C<nup> in C<GETOPTEX_NO_USER_SETTINGS> so that
 the startup file of C<nup> (F<~/.config/nup/nuprc>, C<nup> 2.0 and
 later) is not read.  Names already in the variable are kept.  The
 layout is set by the options of B<mdee> and its F<config.sh>.
+
+=head2 Another command for nup
+
+=over 4
+
+=item C<MDEE_NUP>
+
+The command run in place of C<nup>, which has to take the options of
+C<nup>.  The default is C<nup>.  It is for C<zup>, a pager written in
+Rust which lays the panes out as C<nup> does:
+
+    MDEE_NUP=zup mdee README.md
+
+C<zup> is given C<--no-auto-paginate>, so that a single column with
+C<--nup> has pages, as that of C<nup>.  Its settings (C<ZUP_OPTS> and
+its startup file) are not used, as those of C<nup> are not, but
+C<ZUP_PAGER>, C<ZUP_PAGE_PAGER> and C<ZUP_LESSKEY> are, in place of
+those of C<nup>.
+
+PDF (C<-T>, and C<-o> with a name ending with C<.pdf>) is made by
+C<nup> in any case, and so is the output of C<--docker>.
+
+=back
 
 =head1 SEE ALSO
 

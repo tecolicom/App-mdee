@@ -2013,6 +2013,25 @@ the startup file of `nup` (`~/.config/nup/nuprc`, `nup` 2.0 and
 later) is not read.  Names already in the variable are kept.  The
 layout is set by the options of **mdee** and its `config.sh`.
 
+## Another command for nup
+
+- `MDEE_NUP`
+
+    The command run in place of `nup`, which has to take the options of
+    `nup`.  The default is `nup`.  It is for `zup`, a pager written in
+    Rust which lays the panes out as `nup` does:
+
+        MDEE_NUP=zup mdee README.md
+
+    `zup` is given `--no-auto-paginate`, so that a single column with
+    `--nup` has pages, as that of `nup`.  Its settings (`ZUP_OPTS` and
+    its startup file) are not used, as those of `nup` are not, but
+    `ZUP_PAGER`, `ZUP_PAGE_PAGER` and `ZUP_LESSKEY` are, in place of
+    those of `nup`.
+
+    PDF (`-T`, and `-o` with a name ending with `.pdf`) is made by
+    `nup` in any case, and so is the output of `--docker`.
+
 # SEE ALSO
 
 - [Implementation of em·dee](https://github.com/tecolicom/App-mdee/blob/main/IMPLEMENTATION.md)

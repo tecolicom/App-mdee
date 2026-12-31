@@ -2129,7 +2129,7 @@ Kazumasa Utashiro
 
 # LICENSE
 
-Copyright © 2026 Kazumasa Utashiro.
+Copyright © 2026-2027 Kazumasa Utashiro.
 
 This software is released under the MIT License.
 [https://opensource.org/licenses/MIT](https://opensource.org/licenses/MIT)

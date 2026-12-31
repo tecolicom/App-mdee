@@ -34,8 +34,9 @@ Version 2.00\_10
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
          --[no-]nup         nup paged output (default: on)
-     -V  --parallel         show files side by side
-     -L  --[no-]lateral     all pages in one row, scrolled sideways
+     -V  --parallel         each file in a column, the next one on the right
+         --paginate         divide the columns of -V into pages
+     -L  --[no-]lateral     each file in a row, the next one below
          --[no-]rule        use Unicode rules for tables (default: on)
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
          --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
@@ -190,13 +191,23 @@ adjusts the column width used for this calculation, and
 `--width` (`-w`) option replaces the terminal width in this
 calculation and limits the output to that width.
 
-With two or more files, `--parallel` shows the files side by side,
-one pane per file, instead of one after another.  Each file is
-folded to its pane width, and the panes scroll together in the
-pager.  The screen shows as many files as fit, as many as the pages
-of a single file, and the files that do not fit in one row continue
-on the next, or on the right with `--lateral`; `--pane` (`-C`)
-sets the number of panes.
+The files can be laid out in two more ways:
+
+    mdee a b c        a1 a2         pages, and the next file below
+                      a3
+                      b1 b2
+
+    mdee -L a b c     a1 a2 a3 ->   a row for each file, and the
+                      b1 b2         next one below
+                      c1 c2 c3 ->
+
+    mdee -V a b c     a  b  c ->    a column for each file, and the
+                      |  |  |       next one on the right
+
+`-V` is good for comparing files, as a text and its translation: they
+scroll together, without pages.  With `-V --paginate`, the columns are
+divided into pages.  One file is laid out as each of the files is.  See
+[nup(1)](https://metacpan.org/pod/App%3A%3Anup) for more, and for the keys of `less`.
 
 Use `-p` (`--style=pager`) for a simpler view without nup
 formatting — highlighted output is piped directly through a
@@ -1027,22 +1038,27 @@ bold text, etc.).
 
 - **-V**, **--parallel**
 
-    Show two or more files side by side, one pane per file, instead of
-    one after another, each in pages of its own from a new row.  The screen shows as many files as fit, as many
-    as the pages of a single file, but not more than there are, and the
-    rest continue below; `--pane` gives the number.  Ignored with a
-    single file.
+    Show each file in a column of its own, and the next one on the right.
+    The screen shows as many files as fit, but not more than there are, or
+    the number given by `--pane`, and the others are seen by scrolling
+    sideways, a file at a time.  The files are not divided into pages, unless
+    `--paginate` is given.  `--lateral` makes no difference.
 
-    With `--lateral`, the rest go on to the right in one row instead,
-    and are scrolled sideways, a file at a time:
+        mdee -V *.md
+        mdee -V -C3 *.md
 
-        mdee -LV *.md
-        mdee -LVC3 *.md
+    With `-o` and `-T`, which are not scrolled, the files which do not fit
+    are below.
+
+- **--paginate**
+
+    Divide the columns of `--parallel` into pages, as high as the screen,
+    which go on below.  It has no effect without `--parallel`.
 
 - **-L**, **--\[no-\]lateral**
 
-    Put all the pages in one row, given to [nup(1)](https://metacpan.org/pod/App%3A%3Anup) as its
-    `--lateral`.  The screen shows as many pages as without it, and
+    Put all the pages of a file in one row, and the next file below, given
+    to [nup(1)](https://metacpan.org/pod/App%3A%3Anup) as its `--lateral`.  The screen shows as many pages as without it, and
     space and `b` of `less` move by the screen as usual, while `h` and
     `l` move by one page; see [nup(1)](https://metacpan.org/pod/App%3A%3Anup) for the keys and the
     build of `less` that keeps the pages at the edge of the screen.  When
@@ -1051,11 +1067,8 @@ bold text, etc.).
     is given.  It is ignored with `-o`, which writes the pages as without
     it.  It cannot be used with `--width`, and nup refuses it with rows
     (`-C2,2`, `-R`, `-G`) and PDF output (`-T`).
-    With two or more files, each has a row of its own, below that of the
-    file before it: `j` and `k`, the down and up arrows and others move to
-    the next and the previous file (App::nup later than 2.06).
-    With `--parallel`, the files go on to the right in the same way,
-    each file a column scrolled up and down as usual; see `--parallel`.
+    `j` and `k`, the down and up arrows and others move to the next and
+    the previous file (App::nup later than 2.06).
     `default[lateral]=1` in the configuration file makes it the default;
     the default is left out where the option cannot be used, and
     `default[width]` is not used with it.
@@ -1124,7 +1137,7 @@ bold text, etc.).
     at the top of the text, whose format and color are set by the
     `FILE_FORMAT` and `FILE` theme keys (see `--config`).
 
-    On the border, unless the files are side by side, the name has a
+    On the border, unless the files are side by side without pages, the name has a
     triangle on each side, as `▴ file ▿`, filled when there is a page or a
     file above or below; see [nup(1)](https://metacpan.org/pod/App%3A%3Anup).
 
@@ -1339,7 +1352,7 @@ image sent by its path.  Otherwise, or with
 by `less` when it switches to the alternate screen (see
 `LESS_TERMCAP_ti` in ["Less Environment Variables"](#less-environment-variables)).
 
-With **--lateral**, `less` sends again all the images of a line on the
+With **--lateral** and **--parallel**, `less` sends again all the images of a line on the
 left of the screen whenever it shows the line, as it sends the other
 sequences there.  In herdr, some images of the later pages of a text
 with many images may not be shown then.

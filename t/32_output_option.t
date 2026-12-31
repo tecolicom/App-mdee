@@ -78,7 +78,11 @@ subtest q(parallel option) => sub {
     like($pane, qr/-V .*--pane=1 .*--column-opts --pages/, q(-C overrides the pane count));
 
     my $one = `COLUMNS=200 $mdee -ddn --parallel $test_md 2>&1`;
-    unlike($one, qr/debug: nup .*-V/, q(--parallel with a single file is ignored));
+    like($one, qr/debug: nup .*--no-lateral .*-V --pane=1 .*--column-opts --pages /, q(--parallel with a single file: a column in the same way));
+    my $page = `COLUMNS=200 $mdee -ddn --parallel --paginate $test_md $test_md 2>&1`;
+    like($page, qr/debug: nup .*--paginate .*-V/, q(--paginate is given to nup));
+    unlike($two, qr/--paginate/, q(... and not without it));
+    unlike(`COLUMNS=200 $mdee -ddn --paginate $test_md $test_md 2>&1`, qr/ --paginate/, q(... nor without --parallel));
 
     my $plain = `COLUMNS=200 $mdee -ddn $test_md $test_md 2>&1`;
     unlike($plain, qr/debug: nup .*-V/, q(without --parallel nup runs as before));
@@ -486,7 +490,8 @@ subtest q(lateral option) => sub {
     is($pane->(200, "-LV @five"), 2, q(-LV with five files shows the panes that fit));
     is($pane->(300, "-LV $test_md $test_md"), 2, q(-LV shows no more panes than files));
     is($pane->(200, "-LV -C3 @five"), 3, q(-LV with -C3 shows three));
-    is($pane->(200, "-V @five"), 2, q(-V without -L shows as many, the rest below));
+    is($pane->(200, "-V @five"), 2, q(-V without -L is the same));
+    unlike(`COLUMNS=300 $mdee -ddn -LV -w 180 $test_md $test_md 2>&1`, qr/--lateral/, q(nup puts them in one row by itself, with -w too));
 
     my $width = `COLUMNS=300 $mdee -ddn -L -w 180 $test_md 2>&1`;
     like($width, qr/--lateral cannot be used with --width/, q(-L with -w is an error));
@@ -507,7 +512,7 @@ subtest q(lateral option) => sub {
     unlike($run->("-w 180 $test_md"), qr/--lateral/, q(default[lateral] is left out with -w));
     unlike($run->("-C2,2 $test_md"), qr/--lateral/, q(default[lateral] is left out with rows));
     unlike($run->("-R2 $test_md"), qr/--lateral/, q(default[lateral] is left out with -R));
-    like($run->("-V $test_md $test_md"), qr/debug: nup .*--lateral/, q(default[lateral] is used with --parallel));
+    unlike($run->("-V $test_md $test_md"), qr/--lateral/, q(default[lateral] makes no difference with --parallel));
     unlike(`COLUMNS=100 XDG_CONFIG_HOME=$tmpdir $mdee -ddn --mode=light $test_md 2>&1`, qr/--lateral/,
            q(default[lateral] is left out with one pane));
 

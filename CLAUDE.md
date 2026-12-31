@@ -182,7 +182,7 @@ The `default` associative array supports:
 
 `default[border_style]` is the style of a border which is drawn: a single pane that goes to the pager has none with it, while `--bs` (also from the startup file) draws one there. It is put in `pass_nup` before nup is asked the geometry.
 
-`--lateral` and `default[lateral]` are both left out with `-o`, which writes the pages as without it (as nup does); `default[lateral]` is also left out where nup cannot make the row (`-w`, rows, PDF; with `--parallel`, App::nup 1.17 puts the files side by side in one row), while `-L` given with `-w` is an error; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
+`--lateral` and `default[lateral]` are both left out with `-o`, which writes the pages as without it (as nup does); `default[lateral]` is also left out where nup cannot make the row (`-w`, rows, PDF), while `-L` given with `-w` is an error; with `--lateral` set either way, `default[width]` is not used, because `-w` after the file name would make rows of the pages again.
 
 Priority: command-line option > config default > built-in default.
 
@@ -246,7 +246,7 @@ flowchart LR
 
 Each stage is controlled by `--style` and individual `--[no-]fold`, `--[no-]table`, `--[no-]trim`, `--[no-]rule`, `--[no-]nup` options. Fold and table processing are handled within the greple `-Mmd` module (not as separate pipeline stages).
 
-`--parallel` (`-V`) shows two or more files side by side: greple already separates files with `\f`, so `run_nup` invokes `nup -V --pane=$_cols - --pages` and ansicolumn lays the pages out as panes (one per file; without `--pane`, `_cols` is the smaller of the file count and the panes that fit, `_total / pane_width`, as nup counts them, so the fold width follows). The files beyond the screen go on below, or to the right with `--lateral`, instead of narrowing the panes. Until 1.18 `_cols` was the file count, chosen for two files side by side without thinking of more. With a single file the option is ignored.
+`--parallel` (`-V`) shows each file in a column, one file too (since 2026-12-31; before, it was ignored with a single file): greple already separates files with `\f`, so `run_nup` invokes `nup -V --pane=$_cols - --pages` and ansicolumn lays the pages out as panes (one per file; without `--pane`, `_cols` is the smaller of the file count and the panes that fit, `_total / pane_width`, as nup counts them, so the fold width follows). The files beyond the screen go on to the right, for nup (after 2.07) puts them in one row by itself (`--lateral` is not given with it, and `-w` can be), but below with `-o` and on paper. `-V` and `-L` are the same with rows and columns exchanged: `-L` is a row for each file and the next one below, `-V` a column for each file and the next one on the right (`.superpowers/specs/2026-12-31-vertical-lateral-design.md`). `--paginate` divides the columns into pages; without it, they have none, as `-V` is for comparing files.
 
 Two or more files without `-V` are laid out as nup does files, each from a new row with page numbers of its own: `run_nup` gives `--pages` to ansicolumn for them too (`_file_rows`), so that `j`/`k` of `-L` go by the file.
 

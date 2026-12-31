@@ -53,8 +53,9 @@ Version 2.00_10
          --[no-]table       table formatting (default: on)
          --[no-]trim        trim cell spaces (default: on)
          --[no-]nup         nup paged output (default: on)
-     -V  --parallel         show files side by side
-     -L  --[no-]lateral     all pages in one row, scrolled sideways
+     -V  --parallel         each file in a column, the next one on the right
+         --paginate         divide the columns of -V into pages
+     -L  --[no-]lateral     each file in a row, the next one below
          --[no-]rule        use Unicode rules for tables (default: on)
     --ts --table-style=#    table style: lattice, 3line or simple (default: lattice)
          --keep TYPE=WHAT   kept in one pane: table=none|row|head|all,
@@ -231,6 +232,7 @@ declare -A OPTS=(
     [           trim |               # trim table cell spaces]=1
     [            nup |               # use nup               ]=_
     [       parallel | V             # files side by side    ]=
+    [       paginate |               # pages of --parallel   ]=
     [        lateral | L             # all pages in one row  ]=_
     [           rule |               # table rule lines      ]=_
     [    table-style | ts :          # table style           ]=lattice
@@ -742,8 +744,9 @@ _has_rows=$_rows
 # and PDF, and -w would make rows of it
 # again, so the config default is left out with them, and -w is an
 # error with the option given.
-if [[ $output ]]; then
-    # -o writes the pages as without it, given or by default
+if [[ $output || ${parallel:-} ]]; then
+    # -o writes the pages as without it, given or by default; with -V,
+    # nup puts the files in one row by itself
     lateral=
 elif [[ $lateral == _ ]]; then
     lateral=${default[lateral]:-}
@@ -775,15 +778,12 @@ else
 fi
 (( debug > 0 )) && echo "debug: COLUMNS=${COLUMNS:-unset} width=$width pane=$pane pane_width=$pane_width" >&2
 # Calculate columns from output width and pane width
-# --parallel with two or more files: a pane per file, as many as fit,
-# unless --pane is given
-[[ ${parallel:-} ]] && (( $# < 2 )) && parallel=
+# --parallel: a pane per file, as many as fit, unless --pane is given
 if (( pane > 0 )); then
     _cols=$pane
 elif [[ ${parallel:-} ]]; then
-    _cols=$#
-    # as many as fit, as nup does, and the rest go on below, or to the
-    # right with --lateral
+    _cols=$(( $# > 0 ? $# : 1 ))
+    # as many as fit, as nup does, and the rest go on to the right
     if [[ ${_total:-} ]]; then
         _fit=$(( _total / pane_width ))
         (( _fit < 1 )) && _fit=1
@@ -859,6 +859,7 @@ if [[ $nup && -t 1 && ! $_paper && ! $output && ${_total:-} ]] && (( width == 0 
     (( pane_width != 85 )) && _ask+=("--pane-width=$pane_width")
     { (( pane > 0 )) || [[ ${parallel:-} ]]; } && _ask+=("--pane=$_cols${_rows:+,$_rows}")
     [[ $lateral ]] && _ask+=(--lateral)
+    [[ ${parallel:-} ]] && _ask+=(-V)
     if nup_geometry ${_ask[@]+"${_ask[@]}"} && (( _geom[width] != _total )); then
         _tty_total=$_total
         _total=${_geom[width]}
@@ -913,7 +914,7 @@ pane_span() {
     local _w=${_total:-80}
     [[ $_no_border ]] && { echo $_w; return; }
     (( ${_geom[panes]:-0} == _cols && ${_geom[width]:-0} == _w )) ||
-        nup_geometry -w "$_w" --pane=$_cols${_rows:+,$_rows} ${lateral:+--lateral} || :
+        nup_geometry -w "$_w" --pane=$_cols${_rows:+,$_rows} ${lateral:+--lateral} ${parallel:+-V} || :
     echo ${_geom[span]:-$(( _w / _cols - 4 ))}
 }
 
@@ -1203,6 +1204,9 @@ pass_nup+=("--runin=$runin" "--runout=$runout" "--boundary=$boundary")
 (( pane_width != 85 )) && pass_nup+=("--pane-width=$pane_width")
 (( pane != 0 ))        && pass_nup+=("--pane=$pane${_rows:+,$_rows}")
 [[ $lateral ]]         && pass_nup+=(--lateral)
+# one file has nothing on its right: nup does not know the number
+[[ ${parallel:-} ]] && (( $# < 2 )) && pass_nup+=(--no-lateral)
+[[ ${parallel:-} && ${paginate:-} ]] && pass_nup+=(--paginate)
 [[ $_border_name ]]    && pass_nup+=("--filename=$_border_name")
 [[ $device ]]          && pass_nup+=(-T "$device")
 [[ $output ]]          && pass_nup+=(-o "$output")
@@ -1410,7 +1414,7 @@ _intact_parts=
 [[ $_intact_parts ]] && intact_opts=(--intact)
 # An image is made to fit the pane: nup tells its height when the
 # number of rows or the height of a page makes it lower than the screen
-if [[ $_image && $nup && ! $_single && ! ${parallel:-} ]] &&
+if [[ $_image && $nup && ! $_single ]] && [[ ! ${parallel:-} || ${paginate:-} ]] &&
     [[ $_has_rows || " ${pass_nup[*]} " =~ \ (-P|--page)[=\ ] ]] && nup_geometry; then
     [[ ${_geom[height]:-} ]] && _image_params+=("pane_height=${_geom[height]}")
 fi
@@ -1594,13 +1598,23 @@ C<--pane> (C<-C>) sets the number of columns directly.  The
 C<--width> (C<-w>) option replaces the terminal width in this
 calculation and limits the output to that width.
 
-With two or more files, C<--parallel> shows the files side by side,
-one pane per file, instead of one after another.  Each file is
-folded to its pane width, and the panes scroll together in the
-pager.  The screen shows as many files as fit, as many as the pages
-of a single file, and the files that do not fit in one row continue
-on the next, or on the right with C<--lateral>; C<--pane> (C<-C>)
-sets the number of panes.
+The files can be laid out in two more ways:
+
+    mdee a b c        a1 a2         pages, and the next file below
+                      a3
+                      b1 b2
+
+    mdee -L a b c     a1 a2 a3 ->   a row for each file, and the
+                      b1 b2         next one below
+                      c1 c2 c3 ->
+
+    mdee -V a b c     a  b  c ->    a column for each file, and the
+                      |  |  |       next one on the right
+
+C<-V> is good for comparing files, as a text and its translation: they
+scroll together, without pages.  With C<-V --paginate>, the columns are
+divided into pages.  One file is laid out as each of the files is.  See
+L<nup(1)|App::nup> for more, and for the keys of C<less>.
 
 Use C<-p> (C<--style=pager>) for a simpler view without nup
 formatting — highlighted output is piped directly through a
@@ -2500,22 +2514,27 @@ All controllable fields are enabled by default.
 
 =item B<-V>, B<--parallel>
 
-Show two or more files side by side, one pane per file, instead of
-one after another, each in pages of its own from a new row.  The screen shows as many files as fit, as many
-as the pages of a single file, but not more than there are, and the
-rest continue below; C<--pane> gives the number.  Ignored with a
-single file.
+Show each file in a column of its own, and the next one on the right.
+The screen shows as many files as fit, but not more than there are, or
+the number given by C<--pane>, and the others are seen by scrolling
+sideways, a file at a time.  The files are not divided into pages, unless
+C<--paginate> is given.  C<--lateral> makes no difference.
 
-With C<--lateral>, the rest go on to the right in one row instead,
-and are scrolled sideways, a file at a time:
+    mdee -V *.md
+    mdee -V -C3 *.md
 
-    mdee -LV *.md
-    mdee -LVC3 *.md
+With C<-o> and C<-T>, which are not scrolled, the files which do not fit
+are below.
+
+=item B<--paginate>
+
+Divide the columns of C<--parallel> into pages, as high as the screen,
+which go on below.  It has no effect without C<--parallel>.
 
 =item B<-L>, B<--[no-]lateral>
 
-Put all the pages in one row, given to L<nup(1)|App::nup> as its
-C<--lateral>.  The screen shows as many pages as without it, and
+Put all the pages of a file in one row, and the next file below, given
+to L<nup(1)|App::nup> as its C<--lateral>.  The screen shows as many pages as without it, and
 space and C<b> of C<less> move by the screen as usual, while C<h> and
 C<l> move by one page; see L<nup(1)|App::nup> for the keys and the
 build of C<less> that keeps the pages at the edge of the screen.  When
@@ -2524,11 +2543,8 @@ turned off: the pages go to the pager as without it, unless C<--nup>
 is given.  It is ignored with C<-o>, which writes the pages as without
 it.  It cannot be used with C<--width>, and nup refuses it with rows
 (C<-C2,2>, C<-R>, C<-G>) and PDF output (C<-T>).
-With two or more files, each has a row of its own, below that of the
-file before it: C<j> and C<k>, the down and up arrows and others move to
-the next and the previous file (App::nup later than 2.06).
-With C<--parallel>, the files go on to the right in the same way,
-each file a column scrolled up and down as usual; see C<--parallel>.
+C<j> and C<k>, the down and up arrows and others move to the next and
+the previous file (App::nup later than 2.06).
 C<default[lateral]=1> in the configuration file makes it the default;
 the default is left out where the option cannot be used, and
 C<default[width]> is not used with it.
@@ -2597,7 +2613,7 @@ border style as C<frame:bc>, or the styles without nup), it is a label
 at the top of the text, whose format and color are set by the
 C<FILE_FORMAT> and C<FILE> theme keys (see C<--config>).
 
-On the border, unless the files are side by side, the name has a
+On the border, unless the files are side by side without pages, the name has a
 triangle on each side, as C<▴ file ▿>, filled when there is a page or a
 file above or below; see L<nup(1)|App::nup>.
 
@@ -2833,7 +2849,7 @@ B<--image-inline=none>, they are sent to the terminal once, and again
 by C<less> when it switches to the alternate screen (see
 C<LESS_TERMCAP_ti> in L</Less Environment Variables>).
 
-With B<--lateral>, C<less> sends again all the images of a line on the
+With B<--lateral> and B<--parallel>, C<less> sends again all the images of a line on the
 left of the screen whenever it shows the line, as it sends the other
 sequences there.  In herdr, some images of the later pages of a text
 with many images may not be shown then.

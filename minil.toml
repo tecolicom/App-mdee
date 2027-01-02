@@ -21,4 +21,4 @@ hooks = [
 os = [ "MSWin32" ]
 
 [FileGatherer]
-exclude_match = [ '^sample/', '^docker/' ]
+exclude_match = [ '^sample/', '^alice/', '^docker/' ]
